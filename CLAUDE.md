@@ -21,8 +21,11 @@ Each phase reads the previous phase's output. If an upstream document is missing
 | 1 Requirements | `requirement-analysis-agent`, skill `requirements-analysis` | `docs/{KEY}/requirement-analysis-agent-output.text` |
 | 2 Architecture | `architect-agent` | `docs/{KEY}/architecture-output.text` |
 | 3 Design review | `design-review-agent`, skill `design-review` | `docs/{KEY}/design-review-agent-output.text` |
-| 4 Implementation plan | `implementation-planning-agent` | `docs/{KEY}/implementation-planning-agent-output.text` |
-| 5-8 Implement, review, verify, PR | (not built yet) | per the capstone brief |
+| 4 Implementation plan | `implementation-planning-agent` | `docs/{KEY}/impl-plan-output.text` |
+| 5 Implementation | `implementation-agent` | code in `src/`, `tests/`, `playwright/`; progress in `docs/{KEY}/implementation-agent-output.text` |
+| 6 Review | (not built yet) | per the capstone brief |
+| 7 Verification | `verification-agent`, skill `verification` | `docs/{KEY}/verification-agent-output.text` (plus generated tests in `tests/`) |
+| 8 Pull request | `pull-request-agent` | `docs/{KEY}/pull-request-agent-output.text` (PR description, changelog entry, reviewer checklist); branch `feature/{KEY}` |
 
 **Output naming:** ticket documents are plain-text files named `{agentName}-output.text` (extension `.text`, not `.md`),
 stored under `docs/{KEY}/` using the full Jira key (for example `docs/EPMCDMETST-75773/`). Never in the repo root.
