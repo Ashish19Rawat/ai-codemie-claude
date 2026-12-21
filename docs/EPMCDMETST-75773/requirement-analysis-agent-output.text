@@ -1,0 +1,152 @@
+REQUIREMENTS - EPMCDMETST-75773: Migrate API from Spring to node
+
+Status:        APPROVED
+Source:        Jira EPMCDMETST-75773 (fetched via Jira MCP 2026-12-20) plus user answers 2026-12-20
+               and user instructions 2026-12-18 (stack and folders)
+Last updated:  2026-12-20
+Ticket:        Story, Open, priority Low, label "unclear", version "Prod 1.0.0", unassigned,
+               reporter Ashish Singh Rawat, created 2026-12-03. No comments, no remote links.
+
+1. OVERVIEW
+Part of a backend modernization initiative. The existing Spring API will be migrated to Node.js with Express.js.
+This story builds the framework/skeleton only. It is the foundation for later endpoint migration.
+User decision: "this is scaffold as this is a migration main story but no endpoint for now. Focus is create
+framework or skeleton for the project."
+
+2. SCOPE
+In scope
+- Express.js project skeleton on Node 22 in JavaScript: structure, configuration, routing mechanism,
+  request/response handling, centralized error handling, request validation, environment-based settings,
+  consistent response structure, logging.
+- Spring API sample responses stored as JSON files in the project (see FR-9).
+- Jest unit tests and Playwright (TypeScript) API test project, per the user's stack instructions.
+Out of scope
+- Migration of any existing Spring endpoint or business logic ("no endpoint for now").
+- Anything else: Not Found (the ticket has no out-of-scope section).
+
+3. FUNCTIONAL REQUIREMENTS
+ID    Requirement                                                               Source                       Priority
+FR-1  A Node.js 22 project with Express.js is initialized; application code is  Jira AC 1; user (Node 22, JS)  Not Found
+      JavaScript.
+FR-2  An initial, structured project layout and configuration are defined.      Jira scope, AC 2             Not Found
+FR-3  A routing mechanism is configured. No business endpoints are implemented. Jira AC 3; user "no endpoint"  Not Found
+FR-4  Request and response handling is established.                            Jira scope, AC 3             Not Found
+FR-5  Centralized error handling is available.                                  Jira scope, AC 4             Not Found
+FR-6  A request validation mechanism is implemented.                            Jira scope                   Not Found
+FR-7  Environment-based settings are supported (environment-specific            Jira scope, AC 5             Not Found
+      configuration).
+FR-8  All API responses use one consistent structure. The structure keeps       Jira scope; user "keep the   Not Found
+      the same response shape as the Spring API where Spring samples exist.     responses from spring api"
+FR-9  Spring API responses are kept as JSON files in the project, to            User answer                  Not Found
+      cross-check against or to build the same response. Format, location and
+      who supplies them: see Q2.
+FR-10 Application logging is implemented. Tool choice delegated to the analyst: User answer ("whatever best")  Not Found
+      structured JSON logging (recommendation: pino). See Q8.
+FR-11 Unit tests use Jest. API automation uses Playwright with TypeScript in    User instructions 2026-12-18; Not Found
+      a separate playwright/ folder; application code lives in src/.            user answer
+      Scope of API tests with no endpoints: see Q5.
+FR-12 The project is built and tested on Jenkins CI. Whether a Jenkinsfile is   User answer ("jenkins we    Not Found
+      part of this story: see Q4.                                               use")
+
+Notes
+- FR-8/FR-9 depend on the Spring JSON samples, which are Not Found today.
+- Jira AC 6 ("existing business logic and expected response behavior are considered") is covered only through
+  FR-8/FR-9 (response shape). Business logic is out of scope because no endpoints are migrated.
+
+4. NON-FUNCTIONAL REQUIREMENTS
+ID     Category         Requirement                                                           Source
+NFR-1  Maintainability  Structured, maintainable architecture. Not measurable as worded in    Jira AC 2
+                        the ticket; proxies proposed in Q7.
+NFR-2  Platform         Runs on Node.js 22.                                                   User answer
+NFR-3  Observability    Logs are structured and do not contain secrets.                       User answer (logging); candidate on secrets
+NFR-4  Delivery         Builds and tests run on Jenkins.                                      User answer
+
+Candidates from project rules (not in the ticket; apply only if confirmed, Q7):
+NFR-5  Security         Secrets and credentials come from environment variables, never from files or logs.
+NFR-6  Security         External input is validated.
+NFR-7  Reliability      Errors are handled, never suppressed to look successful.
+NFR-8  Testability      Tests are deterministic (no fixed sleeps).
+
+5. ASSUMPTIONS
+ID   Assumption                                                                     Status
+A-1  This story is scaffold only: no existing Spring endpoint is migrated.          Confirmed (user)
+A-2  Application code is in src/ and Playwright tests in playwright/ of this        Confirmed (user, 2026-12-18)
+     repository.
+A-3  Spring sample responses will be supplied by the user as JSON.                  Confirmed (default approved 2026-12-20)
+A-4  A minimal health route is allowed to prove routing, despite "no endpoint".     Confirmed (default approved 2026-12-20)
+A-5  Environments are development, test and production via environment variables.   Confirmed (default approved 2026-12-20)
+A-6  pino is acceptable as the logging library.                                     Confirmed (default approved 2026-12-20)
+A-7  No authentication or authorization is built in this story.                     Confirmed (default approved 2026-12-20)
+
+6. DEPENDENCIES AND CONSTRAINTS
+- Constraints from the user: Node 22; JavaScript for the application; TypeScript for Playwright; Jest for unit
+  tests; Jenkins for CI.
+- Dependency: the Spring API sample responses (FR-8, FR-9). Not Found.
+- The existing Spring source, endpoint list, error format and authentication are Not Found; they are not needed
+  for the scaffold itself.
+- Security note: .mcp.json was previously found to contain a hardcoded Jira API token (value not reproduced).
+  Re-check it and rotate the token if it is still there (Q10).
+
+7. ACCEPTANCE CRITERIA
+ID    Covers          Given / When / Then
+AC-1  FR-1, NFR-2     Given a clean checkout on Node 22, When dependencies are installed and the app is started,
+                      Then the Express application starts without error.
+AC-2  FR-2, NFR-1     Given the project, When the layout is reviewed, Then code is separated into documented
+                      layers (routing, handling, config, errors). Per approved default: measurable meaning (Q7).
+AC-3  FR-3, FR-4      Given a registered route, When a request is sent, Then it reaches its handler and returns
+                      a response. No business endpoint is required (Q1).
+AC-4  FR-5            Given a handler error or an unknown route, When it is processed, Then one central error
+                      handler returns the standard error response.
+AC-5  FR-7            Given two different environment configurations, When the app starts in each, Then it loads
+                      that environment's settings.
+AC-6  FR-6            Given a request with invalid input, When it is processed, Then it is rejected by validation
+                      and the handler is not executed.
+AC-7  FR-8            Given any success or error response, When inspected, Then it follows the one standard
+                      structure, matching the Spring samples where supplied.
+AC-8  FR-9            Given the Spring JSON samples in the project, When the response structure is checked,
+                      Then it can be compared with them. Per approved default: format and location (Q2).
+AC-9  FR-10, NFR-3    Given a request or an error, When it is handled, Then a structured log entry is written and
+                      contains no secrets.
+AC-10 FR-11           Given the Jest and Playwright suites, When they are run, Then they pass deterministically.
+AC-11 FR-12, NFR-4    Given the Jenkins pipeline, When it runs, Then it installs, tests and reports. Needs
+                      Clarification: pipeline scope (Q4).
+
+8. USER ANSWERS (verbatim source, 2026-12-20)
+- "this is scaffold as this is a migration main story but no endpoint for now. Focus is create framework or
+  skeleton for the project."
+- "keep the responsed from spring api into a json in the project to crosscheck OR BUILD SAME RESPONSE."
+- "node 22 and js for devlopement and ts for playtwright automation"
+- "jenkins we use. Logging whater best"
+Earlier instructions (2026-12-18): Express with JavaScript, Jest for unit tests, Playwright with TypeScript in a
+playwright/ folder, development code in src/.
+
+9. QUESTIONS (user approved all proposed defaults on 2026-12-20 with the reply "aprrove"; defaults below are now decisions)
+Q1  "No endpoint for now": is a minimal GET /health route allowed to prove routing?
+    Default: yes, health only.
+Q2  Spring JSON: who supplies it, in what form (raw response bodies per endpoint, including error responses?),
+    where in the repo, and is it a reference to build the same envelope or the basis for an automated check?
+    Default: you supply raw response and error bodies; stored under a fixtures folder; used as the reference for
+    the response envelope; automated contract checks come with endpoint migration.
+Q3  Which environments and configuration mechanism?
+    Default: development, test, production through environment variables; a local .env excluded from version control.
+Q4  Jenkins: is a Jenkinsfile in scope? Default: declarative Jenkinsfile that installs, lints, runs Jest and
+    Playwright; no deploy stage.
+Q5  Playwright scope with no endpoints: Default: config plus one smoke test for the health route.
+Q6  (Resolved) Project location: this repository, src/ and playwright/.
+Q7  Quality baseline for "structured and maintainable": Default: ESLint, deterministic Jest tests, layered
+    folder structure; and adopt candidate NFR-5 to NFR-8.
+Q8  Logging: confirm structured JSON logging with pino, level set per environment, secrets redacted.
+Q9  Authentication/authorization in this story? Default: none.
+Q10 Rotate the hardcoded token in .mcp.json (if still present) and use an environment variable? Default: yes.
+
+10. NOT FOUND / GAPS
+- Spring API source, endpoint inventory, response and error formats, authentication, data stores, deployment
+  target, performance or volume expectations.
+- Spring JSON samples (needed for FR-8, FR-9).
+- Meaning of the "unclear" label; per-requirement priorities; estimate, sprint; out-of-scope section in the ticket.
+- Not checked: Jira attachments, parent Epic details.
+
+11. APPROVAL
+Reviewer: User (Ashish Singh Rawat), approval given in chat on 2026-12-20
+Decision: APPROVED, with all proposed defaults for Q1-Q10 accepted. Spring JSON samples (Q2) are still to be supplied by the user.
+Commit: not done. The folder is not a git repository (see completion report).

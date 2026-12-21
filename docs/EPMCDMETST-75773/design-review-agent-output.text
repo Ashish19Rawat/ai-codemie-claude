@@ -1,0 +1,1119 @@
+DESIGN REVIEW - EPMCDMETST-75773: Migrate API from Spring to node
+
+======================================================================================================
+1. HEADER
+======================================================================================================
+Key:            EPMCDMETST-75773
+Title:          Migrate API from Spring to node (scaffold only; no business endpoint)
+Status:         UNDER_REVIEW  (Pass 2 done on 2026-12-21: decisions D-1 to D-8 recorded in section 7, architecture text
+                amended for the agreed changes (section 8, CH-1 to CH-33). Pass 2b done on 2026-12-21: decision D-9
+                recorded (option (c), "Leave it to the plan"), architecture amended (CH-34, CH-35). Findings now:
+                24 RESOLVED, 2 DEFERRED (DR-1, DR-11), 0 OPEN, 0 ACCEPTED_RISK. Never APPROVED by the reviewer.)
+Reviewer:       design-review-agent (skeptical peer reviewer; not the author of the architecture)
+Last updated:   2026-12-21 (Pass 2b, D-9). Earlier: 2026-12-21 (Pass 2); 2026-12-20 (Pass 1 and the diagram image check,
+                section 4A)
+Documents reviewed:
+  - docs/EPMCDMETST-75773/architecture-output.text            Status UNDER_REVIEW, amended 2026-12-21 in Pass 2 and Pass 2b
+                                                              (read in full before and again by search after the amendments)
+  - docs/EPMCDMETST-75773/requirement-analysis-agent-output.text  Status APPROVED, 2026-12-20 (read in full; gate
+    passed in Pass 1; read again in Pass 2; NOT edited)
+  - docs/EPMCDMETST-75773/architecture-component-diagram.png, data-flow-main-request.png, data-flow-error-path.png
+    (compared with the Mermaid text of sections 3, 6.1, 6.2 in Pass 1; NOT modified and NOT re-checked in Pass 2: they
+    are OUTDATED relative to the amended Mermaid until the human regenerates them)
+  - Addendum: architecture-component-diagram.png (1568 x 536 px, file time 21:40:32) read as an image, with zoomed crops,
+    and compared edge by edge with section 3.1 Mermaid, section 3.2 ASCII, sections 4, 6, 7, 8, 9 and the approved
+    requirements. See section 4A. (The architecture file was saved at 21:40:58, 26 seconds after this PNG; see 4A.)
+  - .mcp.json: one read-only pattern count to check requirement Q10 (value NOT read or reproduced; see DR-1)
+  - Jira: not fetched (cross-check optional; the requirements file is the baseline)
+Review constraints applied (from the caller, override everything else):
+  Business requirements are fixed. Mandated choices stay: Node 22, JavaScript in src/, ES modules, Express 4.x, Jest,
+  Playwright with TypeScript in playwright/ (gated until the user gives permission), one root package.json, Ajv, pino,
+  Jenkins with the NodeJS plugin tool, bare Express, /api/v1, fixtures/spring/, provisional envelope.
+  A concern about a mandated choice is labelled "Constraint risk" (informational); the choice stays.
+Legend:  Confirmed = checked in the documents.  Not verified = depends on tool or library behaviour that could not be
+  run here.  Not Found / Needs Clarification as in the project convention.
+
+======================================================================================================
+2. VERDICTS
+======================================================================================================
+PASS 2b (2026-12-21, decision D-9, option (c)): E1, E2, E5, E6, E7 unchanged. E3, E4 and C stay PARTIAL; only their
+reason is narrowed, because D-9 removed the R-3 versus ADR-2 contradiction but did NOT design the owner or the mount point
+(deferred to the implementation plan). See each verdict below.
+
+PASS 2 VERDICTS (2026-12-21, after the agreed amendments; the evidence is the amended architecture text, re-checked by
+search for stale statements. Nothing was executed.)
+
+E1 Requirement coverage   PASS  (Pass 1: PARTIAL)
+   The three mapping defects are closed: Q10 now has an owner (traceability Q10 row: implementation-plan task before the
+   first commit, action for the token owner, status NOT done), the NFR-7 row names a component that exists (server.js
+   process-level handlers), and the AC-1 row names a designed test (server-start test on an ephemeral port). The rows that
+   stay PARTIAL (FR-8, FR-9, AC-7, AC-8, AC-10, AC-11) are declared external dependencies (Spring samples, Playwright
+   permission, Jenkins tool name), not design defects. Caveat: Q10 is mapped, not executed (DR-1 DEFERRED).
+
+E2 Component design       PASS  (Pass 1: PARTIAL; unchanged in Pass 2b)
+   Logger no longer depends on config (server.js passes plain values), the pre-config failure report has an owner
+   (server.js, 6.0 C0), config/ and validation/ have separate responsibilities (one Ajv factory, two instances),
+   validate() has one owner (middleware/), http/response "Depends on: none" is true because the request id is an
+   argument, and package.json, README and the config files have a row. Every row has Responsibility, Must not and
+   Depends on. The one remaining ambiguity (who applies the async wrapper, DR-11, now DEFERRED to the plan) is an integration and ownership
+   question recorded under E3 and E4.
+
+E3 Integration            PARTIAL  (unchanged; Pass 2b narrowed the reason)
+   Closed: Jest scope (DR-2), per-use coercion (DR-4), request id path (DR-6), portable Jest invocation (DR-12), error-
+   path diagram lane (DR-13), diagram omissions (DR-20 to DR-26). Deferred: DR-11 (Medium, DEFERRED by D-9, 2026-12-21):
+   who applies the mandatory async wrapper (router registry or each author) and where createApp({ extraRouters }) mounts
+   relative to not-found and the /api/v1 prefix are NOT decided by the architecture; the implementation plan decides.
+   Why not PASS: Pass 2b removed the wording contradiction (R-3 no longer names an owner) but the interaction itself
+   (who wraps, where probe routers mount) is still undesigned here; it is handed over, not solved. Still Not verified
+   (tool behaviour): Jest ESM flag, Ajv options and import form, Express 4 async behaviour, body-parser error properties,
+   the main-guard form for server.js.
+
+E4 Error handling         PARTIAL  (unchanged label, narrower reason; unchanged in Pass 2b)
+   Closed: body-parser and other 4xx mapping, headers already sent and handler failure (DR-7), startup failure report
+   (DR-3), unhandledRejection and uncaughtException behaviour (DR-8). Open only through DR-11 (now DEFERRED to the plan by
+   D-9): the failure mode of a forgotten async wrapper depends on who is responsible for applying it, and that is still
+   undecided in the architecture. The safety net (server.js logs and exits non-zero) is defined whoever owns the wrapper,
+   but the prevention side is not, and Pass 2b did not add evidence that changes this. Every other failure path in the
+   scope is defined and none is reported as success.
+
+E5 Security               PARTIAL  (unchanged)
+   Closed: query-string logging (DR-17), the .env reading under NFR-5 (DR-18, AS-7), trust-boundary labelling (DR-23).
+   DR-1 (High) is DEFERRED, not closed: the design now names the owner and gate, but the credential-like value in
+   .mcp.json is assumed to be still present until the token owner rotates it. The verdict cannot be PASS while a High
+   security finding has no completed action. Authentication and authorization remain out of scope per the requirements.
+
+E6 Testability            PASS  (Pass 1: PARTIAL)
+   Defined now: Jest scope (DR-2), loadConfig(env) with explicit env and no .env in tests (DR-5), server-start test for
+   AC-1 (DR-9), AC-8 comparison rule with SKIPPED/FAIL cases (DR-10), injectable log stream and clock (DR-19). Every AC
+   has a test route or a stated gap (Playwright gated, process entry part manual, shutdown timeout path not covered).
+   Not verified: that these tests run (nothing was executed).
+
+E7 Maintainability        PASS  (unchanged)
+   The additions made in Pass 2 are each tied to a finding or an agreed decision: two Ajv instances (the minimum that
+   removes the DR-4 contradiction), the pre-config stderr line, SHUTDOWN_TIMEOUT_MS, three extra error codes, the
+   readEnvironment/loadConfig split. validate() duplication removed. No layer, library or ADR was added beyond them.
+
+C  Contradictions and gaps   PARTIAL  (unchanged label, one item left; Pass 2b: the contradiction is gone, one declared gap
+   stays, see the last sentence of this block)
+   Closed by text amendment: DR-3, DR-4, DR-6, DR-7, DR-13, DR-14, DR-15, DR-20 to DR-26 and the gaps DR-5, DR-9, DR-10,
+   DR-2 (a search of the amended file for the old statements, for example "shared Ajv", "NODE_OPTIONS" as the test
+   invocation, "Jest start check", "process-level unhandledRejection log", found none; Mermaid labels checked for
+   semicolons). Pass 2b (D-9): the R-3 versus ADR-2 contradiction on wrapper ownership (DR-11) is removed: R-3 no longer
+   says "applied by the router registry" and names no owner; ADR-2 ("registered through async-handler.js") and the
+   section 4 middleware and routes/ rows name no owner either, a search of the architecture for "applied by the router
+   registry" and "each author" found only the new sentence that hands the choice to the plan. Remaining, declared and
+   not a contradiction: the owner and the extraRouters mount point are an undecided item for the implementation plan
+   (this is why C stays PARTIAL: an undecided item is a gap). Also declared: the three PNG files are older than the
+   amended Mermaid until the human regenerates them.
+
+----- Pass 1 verdicts and evidence (kept for the record; superseded above where they differ) -----
+
+E1 Requirement coverage   PARTIAL
+   Every FR (12), NFR (8) and AC (11) is mapped to a component or artifact (section 3 below). The PARTIAL items that the
+   architecture itself declares (FR-8, FR-9, AC-7, AC-8 need Spring samples; AC-10, AC-11 need Playwright permission and
+   a Jenkins tool name) are external dependencies and user decisions, not design defects. The PARTIAL verdict comes from
+   defects in the mapping itself: the approved decision Q10 (rotate the hardcoded .mcp.json token) has no deliverable and
+   the file still appears to hold a literal secret (DR-1); the NFR-7 row cites "process-level unhandled rejection
+   logging" that no component owns (DR-8); the AC-1 row cites a "Jest start check" that has no defined mechanism (DR-9).
+
+E2 Component design       PARTIAL
+   All implied components exist (runtime, routing, validation, config, logging, errors, envelope, tests, CI, fixtures,
+   samples) and each row has Responsibility / Must not / Depends on. Defects: logger depends on config but config
+   failure must be logged (circular start-up, DR-3); config/ and validation/ both claim Ajv with incompatible option
+   needs (DR-4); config contract incomplete (DR-5); http/response is declared "Depends on: none" but must stamp a request
+   id (DR-6); validate() is claimed by two rows (DR-15). Image addendum: the component diagram has no node for the
+   mandatory async wrapper and folds validation/ into the validate middleware node (DR-24).
+
+E3 Integration            PARTIAL
+   The main request flow (request-context, express.json, routes, validate, controller, response) and the error flow are
+   feasible on Express 4 and the middleware order is correct (context first so body-parser errors carry a request id;
+   not-found and error handler last). Defects: Jest default test discovery would also pick up playwright/tests/*.spec.ts
+   (DR-2); the single shared Ajv instance cannot do per-use coercion (DR-4); the envelope factory has no path to the
+   request id (DR-6); the async wrapper has two different owners and test-injected routers bypass it (DR-11); the
+   documented Jest ESM invocation is not portable to the Windows workstation (DR-12, Constraint risk); the error-path
+   diagram draws the body-parser error from the wrong lane (DR-13). Image addendum: the component diagram omits the
+   body-parser error edge and the response return path (DR-20), draws the fixtures edge solid where the source says
+   dotted (DR-21), and mixes start-up wiring with the request path (DR-26). All 27 Mermaid edges are present in the
+   image with the right direction and labels.
+
+E4 Error handling         PARTIAL
+   Covered and consistent: validation failure (handler not run), unknown route, sync and async handler errors via the
+   mandatory wrapper, secrets never in error bodies, stack only in the log, fail-fast config naming keys only, missing
+   samples reported as SKIPPED not passed. Gaps: body-parser errors (malformed JSON, too large) are routed to the handler
+   but have no code in the three-code list, and the "unknown errors become 500" rule would turn other 4xx errors into 500
+   (DR-7); response-already-sent case and failure inside the error handler not covered (DR-7); startup failure cannot be
+   logged because the logger needs a valid config (DR-3); unhandledRejection/uncaughtException behaviour has no owner
+   (DR-8). Image addendum: the component diagram shows no edge by which body-parser errors or non-AppError (unknown)
+   errors reach the central error handler (DR-20).
+
+E5 Security               PARTIAL
+   Authentication and authorization are out of scope because the requirements say so (A-7, Q9) and the architecture
+   states it; no hardening is demanded (OQ-9 answer). Controls that are designed and sound: redaction list, no body
+   logging, error bodies carry no stack or input values, config names keys only, .env git-ignored, .env.example without
+   values, fixture sanitization rule. Defects: Q10 (approved) has no owner and .mcp.json still appears to contain a
+   literal secret value (DR-1, High); request-log "path" may carry query-string secrets (DR-17); NFR-5 wording vs the
+   approved .env file needs a clarification (DR-18). Image addendum: the trust boundaries are drawn correctly for
+   actors and the Node process; only the placement and label of the .env / process env node is off (DR-23, Low). No
+   helmet or CORS is drawn and express.json is labelled "defaults, no hardening", consistent with OQ-9.
+
+E6 Testability            PARTIAL
+   Strong: createApp(options) with injected config/logger/routers, in-process supertest, no ports, no sleeps, probe route
+   for AC-6, fixtures shape-only, SKIPPED-with-reason for the missing samples, and the Playwright gap is stated honestly
+   (R-5, ADR-8). Defects: Jest would collect Playwright specs (DR-2); AC-1 and server.js have no test seam (DR-9); AC-8
+   harness semantics are undefined (DR-10); AC-5 needs a config function not a module singleton, and .env loading in
+   NODE_ENV=test conflicts with "tests must not depend on real env files" (DR-5); logger redaction and the envelope
+   timestamp need injection points (DR-19). Accepted, not a finding: AC-10/AC-11 cannot be fully verified while
+   Playwright is gated and no Jenkins/git repository exists (R-5, R-7).
+
+E7 Maintainability        PASS (with two Low notes)
+   Evidence: nine ADRs, each tied to a cited requirement or user answer; one root package.json, one envelope factory,
+   one error handler, one Ajv library, no feature-first layering, no formatter, no extra libraries beyond the
+   documented recommendations (supertest, jest-junit, pino-http, dotenv are each needed by a cited AC or FR). The
+   structure is consistent between the component table and the folder layout. Low notes only: graceful shutdown is not
+   required by any FR/NFR and its timeout is undefined (DR-16); the validate() duplication (DR-15). Mandated choices
+   (ESM, Express 4, one package.json) were not counted as complexity. Image addendum: the image draws no component
+   that the requirements do not need; verdict unchanged.
+
+C  Contradictions and gaps   PARTIAL
+   Real internal contradictions exist, all localized and fixable by text amendments, none that makes the design
+   unimplementable (hence PARTIAL, not FAIL): logger-depends-on-config vs log-config-failure (DR-3); one shared Ajv vs
+   coercion only for env/query (DR-4); response "Depends on none" vs request id in the envelope (DR-6); error handler
+   "unknown = 500" vs the listed 400/413 body-parser cases (DR-7); R-4 "fails if not 22" vs ADR-9 "prints node
+   --version" (DR-14); two rows own validate() (DR-15); diagram lane error (DR-13). Gaps: Q10 unowned (DR-1),
+   AC-1 test route (DR-9), AC-8 comparison rule (DR-10), Jest scope (DR-2). Image addendum: seven further Low
+   inconsistencies between the PNG, the Mermaid/ASCII text and sections 4 and 6 (DR-20 to DR-26); all are text or
+   diagram amendments and none changes the verdict. The earlier statement that the component diagram is consistent
+   with the tables is corrected (see DR-13).
+
+======================================================================================================
+3. REQUIREMENT COVERAGE TABLE
+======================================================================================================
+Pass 2 update (2026-12-21): rows marked "[P2]" changed after the amendments; the other rows keep their Pass 1 text and
+verdict. Findings cited in a note are RESOLVED unless it says otherwise.
+ID     | Component / artifact (architecture)                 | Verdict | Notes / findings
+-------|-----------------------------------------------------|---------|---------------------------------------------
+FR-1   | package.json, server.js, app.js                     | Covered | [P2] start() test defined (DR-9); package.json row added (DR-15)
+FR-2   | folder layout (sec 7), config/, README              | Covered | -
+FR-3   | routes/ registry, health router, /api/v1 mount      | Covered | Health only (A-4, OQ-10)
+FR-4   | middleware chain, controllers/, http/response       | Covered | [P2] request id is a factory argument (DR-6)
+FR-5   | errors/, error-handler, not-found, async-handler    | Partial | [P2] DR-7 resolved; DR-11 (wrapper owner) DEFERRED to the plan (D-9)
+FR-6   | validation/ (Ajv), middleware/validate              | Covered | [P2] two instances, one factory (DR-4)
+FR-7   | config/, .env.example                               | Covered | [P2] loadConfig(env), config table, pre-config report (DR-3, DR-5)
+FR-8   | http/response                                       | Partial | Declared: Spring match blocked by samples; [P2] DR-6 resolved
+FR-9   | fixtures/spring/, tests/contract/                   | Partial | Declared: samples Not Found; [P2] comparison rule defined (DR-10)
+FR-10  | logger/, pino-http                                  | Covered | [P2] DR-17, DR-19 resolved
+FR-11  | tests/ (Jest), playwright/ (TS)                     | Partial | Playwright gated by user; [P2] Jest scope fixed (DR-2)
+FR-12  | Jenkinsfile                                         | Covered in design | Tool name placeholder; [P2] DR-14 aligned
+NFR-1  | layering, README, ESLint (Q7 proxies)               | Covered | DR-15 (Low)
+NFR-2  | .nvmrc, engines, Jenkins NodeJS tool                | Covered in design | engines may only warn (DR-14)
+NFR-3  | logger redaction, no body logging                   | Covered | DR-17 (query string)
+NFR-4  | Jenkinsfile                                         | Covered in design | -
+NFR-5  | config/ env vars, .env.example, .gitignore          | Covered in design | [P2] DR-18 resolved (AS-7); DR-1 DEFERRED (Q10 action open)
+NFR-6  | validation/ (Ajv)                                   | Covered | -
+NFR-7  | error handler, async wrapper, server.js handlers    | Covered | [P2] owner = server.js (DR-8), DR-7 resolved; DR-11 DEFERRED to the plan (D-9)
+NFR-8  | supertest, no sleeps                                | Covered | DR-19 (injection points)
+AC-1   | server.js start(); server-start test (Jest)         | Covered in Jest | [P2] DR-9; entry part checked manually; Not executed
+AC-2   | folder layout, README                               | Covered | Measurable per Q7
+AC-3   | /api/v1/health integration test; Playwright gated   | Covered (Jest) | Playwright part gated
+AC-4   | error-handler, not-found tests; Playwright gated    | Covered (Jest) | Playwright part gated; DR-7
+AC-5   | config unit tests, two environments                 | Covered | [P2] loadConfig(env) defined (DR-5)
+AC-6   | validate tests with injected probe route (Jest)     | Covered | Jest only, stated; DR-4
+AC-7   | envelope factory + tests                            | Partial | Declared: Spring match pending
+AC-8   | tests/contract/ harness                             | Partial | Declared: no samples; comparison rule DR-10
+AC-9   | pino-http + redaction test                          | Covered | DR-17, DR-19
+AC-10  | Jest suite; Playwright suite                        | Partial | Declared: Playwright gated; DR-2
+AC-11  | Jenkinsfile                                         | Partial | Declared: Playwright disabled, placeholder
+Q10    | [P2] plan task before first commit; token owner     | MAPPED, NOT DONE | DR-1 DEFERRED: owner named in architecture sec 9,
+       | acts (architecture sec 9 Q10 row, R-6)              |                  | R-6; token not rotated, not claimed as done
+A-1..A-7 | sections 2 and 8                                  | Respected | A-7 no auth: respected, not challenged
+Errors in the architecture's own traceability table (section 9): NFR-7 names a component that does not exist
+(DR-8); AC-1 names a test that is not designed (DR-9); NFR-5 marked "Covered" although the approved Q10 is unowned and
+.mcp.json appears to still hold a secret (DR-1); FR-1 cites package.json, which has no row in the section 4 component
+table (Low, folded into DR-15).
+Pass 2: these traceability errors are corrected in the architecture (CH-31): NFR-7 names server.js handlers, AC-1 names the
+server-start test, NFR-5 points to the Q10 row, the "Project files (root)" row exists. NFR-7 points to DR-11 (DEFERRED to the plan, D-9; wording updated in CH-35).
+
+======================================================================================================
+4. FINDINGS
+======================================================================================================
+Severity: High = blocks approval or is a security exposure; Medium = implementer would have to guess or the design
+fails an AC as written; Low = wording, diagram or minor gap. All status OPEN. Labels: Constraint risk where a mandated
+choice is involved (the choice stays).
+
+DR-1  High  E5 / E1
+  Finding:  Approved decision Q10 (rotate the hardcoded Jira token in .mcp.json, use an environment variable) has no
+            owner in the architecture. R-6 says "not re-checked". A read-only pattern count on .mcp.json (credential-like
+            key with a literal value of 12+ characters, not an env reference) returned 1 match, so a literal secret
+            value appears to still be there. The value was not read or reproduced. NFR-5 (adopted via Q7) says secrets
+            come from environment variables, never files; the traceability table nevertheless marks NFR-5 "Covered".
+  Evidence: requirements sec 6 (security note), sec 9 Q10, sec 11 (all defaults approved); architecture sec 9
+            (Q10 "outside architecture"), sec 10.1 R-6, sec 7 (.gitignore list has no .mcp.json rule).
+  Impact:   A live credential sits in a working-folder file that becomes a commit as soon as the repository exists
+            (R-7); an approved requirement decision would be silently dropped between phases.
+  Recommendation: Name an owner and a gate: the implementation plan carries "rotate token, replace the literal with an
+            env reference" as a task completed BEFORE the first commit, and the architecture traceability marks Q10 as
+            "not covered by architecture, owned by plan task X". Not verified: that the match is a real token (check by
+            opening .mcp.json yourself; do not paste it anywhere).
+  Status:   DEFERRED (decision D-1, 2026-12-20). Design defect (no owner) fixed: architecture sec 9 Q10 row, R-6 and sec
+            10.3 now name the owner (an implementation-plan task completed BEFORE the first commit) and the actor (the
+            token owner rotates the token). NOT done and not claimed as done: the token is not rotated and this reviewer
+            did not re-check .mcp.json. The exposure stays until the token owner acts. See CH-31, CH-32, CH-33.
+
+DR-2  Medium  E3 / E6   (Not verified; verify at implementation)
+  Finding:  One root package.json plus root jest config: Jest's default test discovery matches *.spec.* files anywhere
+            under the root, so playwright/tests/health.spec.ts and errors.spec.ts would be collected by "npm test".
+            They import @playwright/test and are TypeScript, which the Jest ESM setup has no transform for, so the Jest
+            stage would fail even though Playwright is gated. The design says "test must NOT include Playwright" but
+            jest.config.js is described only as ESM + node environment + junit reporter.
+  Evidence: architecture sec 7 (jest.config.js, playwright/tests/*.spec.ts, scripts note), sec 5 (Jest ESM row),
+            OQ-6 answer (one root package.json).
+  Impact:   AC-10 and AC-11 (Jest stage in Jenkins) could fail deterministically on the first run.
+  Recommendation: State in the architecture that Jest is scoped to tests/ only (roots/testMatch) and ESLint/Jest never
+            read playwright/. Verify by running Jest with the default config in a folder containing a .spec.ts file.
+  Status:   RESOLVED (decision D-5). Architecture now states Jest roots/testMatch = tests/ only and ESLint ignores
+            playwright/ (CH-18, CH-19, CH-21, CH-26). Not verified: the Jest setting itself; verify at implementation
+            by running npm test with a playwright/*.spec.ts present.
+
+DR-3  Medium  E2 / E4 / C
+  Finding:  Start-up order is circular. Component table: logger/ "Depends on: config"; server.js "log fatal startup
+            errors, exit non-zero if config invalid". Section 6.0: config validation failure must "log key names only",
+            but the logger (C3) is built after, from valid config. When config is invalid there is no logger. Also the
+            rule "read .env only in development/test" needs NODE_ENV before the schema validates NODE_ENV.
+  Evidence: architecture sec 4 (server.js, config/, logger/ rows), sec 6.0 C1-C3, ADR-6.
+  Impact:   The fail-fast path (the only designed start-up failure, AC-5 neighbourhood) has no component that can
+            report it; implementers will invent a console.* fallback that the logger row forbids ("use console.* in src").
+  Recommendation: Specify a bootstrap rule: how the first error is reported before config exists (for example a
+            minimal pre-config logger or a single stderr line with key names) and in what order NODE_ENV is read.
+  Image note (addendum): the PNG and the Mermaid draw server.js -> config/ and server.js -> logger/ and NO config/ ->
+            logger/ edge, whereas the section 4 logger row ("Depends on: config") and the ASCII (3.2) draw config feeding
+            the logger. The image therefore does not show the C1-C3 order or any pre-config error report. Finding and
+            severity unchanged; see DR-22 for the text mismatch.
+  Status:   RESOLVED (decision D-2). Section 6.0 now fixes the order C1, C2, C0, C3, C4: invalid config is reported by
+            server.js as ONE stderr line with key names only (process.stderr.write, not console.*), the logger is built
+            afterwards from plain values and does not import config/ (CH-7, CH-9, CH-22, CH-30).
+
+DR-4  Medium  E2 / E3 / C   (Ajv option behaviour: Not verified; check Ajv docs)
+  Finding:  Contradiction on Ajv. ADR-3 and sec 5 specify ONE shared Ajv instance (validation/ajv.js) that also validates
+            env config, yet also require "coerceTypes only for env config and query/params; body is NOT coerced". In Ajv
+            coercion is an option set when the instance is created, so one instance cannot coerce for some schemas and not
+            others. Also config/ lists Ajv as its dependency while the shared instance lives in validation/ (config would
+            then depend on the request-validation layer).
+  Evidence: architecture sec 5 (Ajv options row), ADR-3, sec 4 (config/ and validation/ rows), sec 7 (validation/ajv.js).
+  Impact:   Either body values get silently coerced (violates the "coerce silently without reporting" rule and the
+            strictness of AC-6) or env values arrive as unusable strings (AC-5, FR-7).
+  Recommendation: Amend the design to the form that satisfies both statements (for example two configured instances
+            from one factory) or drop the single-instance claim. Library choice stays Ajv (Constraint respected).
+  Image note (addendum): the PNG labels both config/ ("Ajv schema validation") and the validate middleware ("Ajv") and
+            draws no validation/ node and no edge between them. This matches the section 4 table (config depends on Ajv
+            only) and does not show the ADR-3 "one shared instance". Reinforces the contradiction; severity unchanged.
+  Status:   RESOLVED (decision D-2). One factory validation/ajv.js builds two instances (coercing for env, query,
+            params; strict non-coercing for body); config/ uses the factory only; ADR-3, section 5 and the layout agree
+            (CH-8, CH-11, CH-20, CH-28). Not verified: Ajv option behaviour and import form; check the Ajv docs and a
+            short spike at implementation.
+
+DR-5  Medium  E2 / E6
+  Finding:  Config contract is incomplete. (a) Not stated which variables are required and which have defaults, and
+            what NODE_ENV defaults to; with "invalid or missing keys fail fast" a clean checkout without a .env may not
+            start, which conflicts with AC-1 ("clean checkout ... started"). (b) config/ exposes "a frozen object" from
+            index.js; AC-5 and ADR-6 test "two environment sets", which needs a function taking an env object, not a
+            module-level singleton (ESM modules are cached). (c) config loads .env in NODE_ENV=test while tests/ "must not
+            depend on real env files"; Jest sets NODE_ENV=test, so a developer's .env would leak into tests.
+  Evidence: architecture sec 4 (config/, tests/ rows), sec 6.0, ADR-6, sec 7 (config/index.js "frozen settings").
+  Impact:   AC-1 and AC-5 not reliably testable; non-deterministic tests (NFR-8).
+  Recommendation: Add a short config contract to the architecture: required vs default per variable, NODE_ENV default,
+            a loadConfig(env) entry point used by server.js and tests, and a rule that tests pass env explicitly.
+  Status:   RESOLVED (decision D-2). Config contract table in 6.0 (no required variable, NODE_ENV default
+            development, defaults marked Recommendation), pure loadConfig(env), .env read only by readEnvironment() in
+            server.js, tests pass env explicitly (CH-8, CH-22, CH-26, CH-30). The default values (for example PORT 3000)
+            are Recommendations to be fixed in the implementation plan.
+
+DR-6  Medium  E2 / E3 / C
+  Finding:  http/response is "Depends on: none", yet the envelope contains meta.requestId and timestamp and the response
+            carries a request-id header. Section 6.1 shows the controller calling success(data) with no request or response
+            object. It is undefined how the request id reaches the factory (res.locals, async context, argument), whether
+            the factory sends the response or only builds the body, and how the clock is controlled in tests.
+  Evidence: architecture sec 4 (http/response row), ADR-4 (envelope shape), sec 6.1 (steps 8-9), sec 6.2.
+  Impact:   FR-4, FR-8, AC-7: every handler would be written against a guessed interface, which defeats the "only
+            http/response changes when samples arrive" mitigation (R-1). If the Spring shape later needs request data
+            (for example path), the error handler signature "error(status, code, message, details)" also changes.
+  Recommendation: Define the factory's inputs and who writes to res; keep the envelope itself provisional.
+  Image note (addendum): the only edges into http/response are controllers/ and the central error handler; there is no
+            edge from request-context (request id), and none from http/response to the client (see DR-20). The image
+            adds evidence for the missing request-id path; severity unchanged.
+  Status:   RESOLVED (decision D-3). http/response is now defined as pure body builders: success(data, requestId),
+            error(code, message, details, requestId), injectable clock, caller sets the status and sends the body; the
+            request id is set by request-context and passed as an argument (CH-13, CH-14, CH-23, CH-29). The R-1 claim
+            "only http/response changes" is now stated as an assumption (CH-25).
+
+DR-7  Medium  E4 / C
+  Finding:  Central error handler mapping is incomplete. It "maps ... body-parser errors (malformed JSON 400, too large
+            413)" but the confirmed code list is only 400 VALIDATION_ERROR, 404 NOT_FOUND, 500 INTERNAL_ERROR, so there is
+            no code for 413 and none stated for malformed JSON; and the rule "unknown errors -> 500" would map any other
+            http-errors 4xx (for example unsupported charset) to 500 INTERNAL_ERROR. Not covered: error after headers
+            were sent (must delegate to Express default handling, not write again), and a failure inside the error handler
+            or envelope factory.
+            (Body-parser error properties: Not verified.)
+  Evidence: architecture sec 4 (errors/, error-handler rows), ADR-2, ADR-4, sec 6.2 (steps 8, 9).
+  Impact:   AC-4 and AC-7 hold only for three error types; a malformed body returns a status/code the design does not
+            define; NFR-7 "never reported as success" is untested for these paths.
+  Recommendation: List the additional codes or the pass-through rule for client errors, and the headersSent and
+            handler-failure behaviour. Do not change the three user-confirmed codes.
+  Image note (addendum): the image has no edge express.json -> central error handler and no edge for non-AppError
+            errors (errors/ is drawn only for validate, controllers and not-found "throws"). The body-parser and unknown-
+            error mapping claimed in the error handler row is therefore not visible in the component view (DR-20).
+            Severity unchanged.
+  Status:   RESOLVED (decision D-3). Added codes MALFORMED_JSON 400, PAYLOAD_TOO_LARGE 413 and CLIENT_ERROR (other 4xx,
+            status kept, generic message) as Recommendations; the three user-confirmed codes are unchanged; headers
+            already sent or mapping failure: log then next(err) to Express (CH-15, CH-16, CH-24, CH-27, CH-29). Not
+            verified: body-parser error properties; recorded as new risk R-12 with how to verify.
+
+DR-8  Medium  E4 / E1
+  Finding:  Traceability for NFR-7 and R-3 cite a "process-level unhandledRejection log", but no component owns it:
+            the server.js responsibilities do not include it, and what happens after the log (continue or exit) is not
+            stated. uncaughtException is not mentioned. In Node 22 an unhandled rejection terminates the process by
+            default, so the "request hangs" wording in ADR-2 is incomplete.
+  Evidence: architecture sec 9 (NFR-7 row), sec 10.1 R-3, ADR-2 consequences, sec 4 (server.js row).
+  Impact:   Claimed coverage with no component; failure mode on a forgotten wrapper is undefined.
+  Recommendation: Assign it to server.js and state the behaviour (log, then exit non-zero or continue).
+  Image note (addendum): the server.js node reads "bootstrap, listen, shutdown" only; no process-level handler is drawn.
+            Consistent with the finding; severity unchanged.
+  Status:   RESOLVED (decision D-4). server.js owns process-level handling: logs unhandledRejection and
+            uncaughtException, then exits non-zero; registered in the process entry part, not in start() (CH-7, CH-27,
+            CH-31, CH-32). Not verified: Node 22 default unhandled-rejection behaviour; a small spike confirms it.
+
+DR-9  Medium  E6 / E1
+  Finding:  AC-1 ("app is started without error") is traced to "server.js; Jest start check", but no such test is
+            designed. server.js contains listen, signal handlers and process exit, which cannot be exercised in-process;
+            Jenkins never starts the app (Playwright gated, who starts it deferred), so the only automated evidence for
+            AC-1 is this undefined test. Startup failure (exit non-zero) and shutdown are likewise untested.
+  Evidence: architecture sec 9 (AC-1 row), sec 4 (server.js row), ADR-8, sec 7 (tests/ listing: no server test).
+  Impact:   An approved AC has no verification route today.
+  Recommendation: Define the seam (for example a start function that server.js calls, testable with an injected
+            config and an ephemeral port) or state that AC-1 is verified manually until Playwright is permitted.
+  Image note (addendum): tests/ has edges only to app.js ("in-process") and to fixtures/spring/; there is no edge from
+            any test to server.js. The image confirms that server.js has no test seam as designed. Severity unchanged.
+  Status:   RESOLVED (decision D-4). server.js exports start(options) with injected config, logger and port (0 =
+            ephemeral); a Jest server-start test evidences AC-1; the process entry part is checked manually until
+            Playwright is allowed (CH-7, CH-17, CH-26, CH-30, CH-31). Not verified: how the entry part runs only when
+            the file is the program (main guard); the plan records the form.
+
+DR-10  Medium  E6 / E1 / C
+  Finding:  AC-8 harness semantics are undefined. Spring fixtures are RAW bodies kept untouched (ADR-5, 6.3), while the
+            harness compares "the SHAPE of the envelope output to the fixture shape at envelope level". A raw Spring
+            success body is typically the payload itself, with no wrapper, so "envelope-level" comparison has no defined
+            meaning; the mapping of a fixture file to an envelope output (success vs error, status from manifest) and the
+            behaviour for a malformed or missing manifest or a manifest entry pointing to a missing file are not stated.
+            The claim "only http/response and its tests change" when samples arrive is an assumption (see DR-6).
+  Evidence: architecture sec 6.3 (a), (b), ADR-4, ADR-5, sec 9 (AC-8, FR-8 rows), requirements FR-9/AC-8 and Q2.
+  Impact:   When samples arrive the harness may be unusable as designed; AC-8 stays Partial for a design reason and not
+            only for the missing samples.
+  Recommendation: Define the comparison rule now, or defer it explicitly (decision D-6) without inventing a Spring
+            contract.
+  Status:   RESOLVED (decision D-6). Rule in 6.3 Use (b): kind from the folder, status from the manifest, compare top-
+            level key set and JSON types with the envelope body of the same kind, difference fails, malformed manifest
+            or missing file or invalid JSON fails, empty manifest SKIPPED with reason (CH-25). No Spring contract
+            invented. AC-8 stays Partial because the samples are Not Found, not for a design reason.
+
+DR-11  Medium  E3 / E4
+  Finding:  Ownership of the mandatory async wrapper is stated two ways: R-3 "applied by the router registry" vs ADR-2
+            "every async handler and middleware is registered through async-handler.js" (each author wraps). Section 4 also
+            says routes/ "must not contain logic beyond wiring". Routers injected by tests through createApp({extraRouters})
+            bypass the registry, so the "async rejection reaches the central handler" test would only prove the wrapper
+            function, not the registry rule. Mount position and prefix of extraRouters relative to not-found and /api/v1
+            are not stated.
+  Evidence: architecture sec 4 (app.js, routes/, middleware/ rows), ADR-2, R-3, sec 7 note on probe routes.
+  Impact:   Under the mandated Express 4.x, this is the key mechanism for FR-5/NFR-7; ambiguity leads to unwrapped async
+            handlers that crash the process or hang a request (Express 4 behaviour: stated in the architecture as
+            general knowledge; Not verified here).
+  Recommendation: One owner, one rule, and the extraRouters mount point stated.
+  Image note (addendum): the async wrapper (async-handler.js) is not drawn at all, and "createApp(options)" has no
+            drawn injection edge for extra routers. The image gives no evidence for either owner (DR-24). Severity
+            unchanged.
+  Status:   DEFERRED (decision D-9, 2026-12-21, option (c), user answer "Leave it to the plan"): resolved at planning
+            time, not by the architecture. Contradiction fixed: R-3 no longer says the router registry applies the
+            wrapper and now names no owner; ADR-2, the section 4 rows and the diagrams already name none (CH-34, CH-35).
+            The wrapper stays MANDATORY on Express 4.x. NOT decided and not decided by this reviewer: the owner (router
+            registry versus each route author) and the mount point of createApp({ extraRouters }) relative to the
+            /api/v1 prefix and not-found. These are an OPEN ITEM that the implementation plan must flag and resolve.
+            Not verified (carry to the plan): whether wrapping at the router level works for all Express 4 route forms
+            (short spike); which test proves the registry rule if the registry is chosen as owner (a test through
+            createApp({ extraRouters }) would bypass it if extraRouters are not wrapped the same way). Severity Medium.
+
+DR-12  Low  E3   -- Constraint risk (informational; Jest and ES modules stay)
+  Finding:  The documented Jest ESM invocation "NODE_OPTIONS in the npm test script" (sec 5) does not work as an inline
+            variable prefix in the Windows shells of this workstation (win32), and ESM Jest also requires importing the
+            test globals from "@jest/globals". Not verified; verify by running the npm test script on Windows.
+  Evidence: architecture sec 5 (Jest ESM support row), R-9, environment is Windows.
+  Impact:   Local "npm test" may fail on Windows while passing on a Linux Jenkins agent.
+  Recommendation: Note the portable invocation (flag passed to node directly) in the architecture; no tool swap.
+  Status:   RESOLVED (decision D-5). Section 5, section 7 and R-9 now state the flag passed to node directly and the
+            @jest/globals import (CH-19, CH-26, CH-32). Jest and ES modules unchanged (Constraint risk kept as
+            informational). Not verified: run the npm test script on Windows.
+
+DR-13  Low  C
+  Finding:  Diagram error. In section 6.2 and in data-flow-error-path.png the "malformed JSON or body too large" arrow
+            starts from the request-context lane; express.json is not a participant in the error diagram, although in 6.1 it
+            is a separate step. The alt block also reads as if validate and not-found are alternatives to each other after
+            routes, whereas only unknown routes reach not-found. The component diagram and main-request diagram are
+            consistent with the tables.
+  Evidence: architecture sec 6.2 (mermaid, alt branch 4), data-flow-error-path.png step 8; sec 6.1 step 3-4.
+  Impact:   Misleads readers; no functional effect.
+  Recommendation: Fix the arrow source on the next architecture update (and regenerate the PNG).
+  Image note (addendum, CORRECTION to the Finding text above): the sentence "The component diagram and main-request
+            diagram are consistent with the tables" is too strong for the component diagram. The component PNG does not
+            repeat the lane error because it has no body-parser edge at all (express.json has no outgoing edge except to
+            routes/). The body-parser error path now exists only in 6.2 (wrong lane) and in the section 4 error-handler
+            row. The missing edge is recorded as DR-20. Severity of DR-13 unchanged (Low).
+  Status:   RESOLVED (decision D-8, text). Section 6.2 now has express.json as its own participant, the body-parser
+            branch starts there, and not-found is reached only for an unknown route (CH-24). The PNG
+            data-flow-error-path.png is outdated until the human regenerates it.
+
+DR-14  Low  C / E3   (Not verified)
+  Finding:  R-4 says the pipeline "prints node --version and fails if it is not 22"; ADR-9 says it "prints node --version so
+            a wrong version is visible" (no failure). Section 5 says .nvmrc and "engines" make NFR-2 checkable, but npm
+            usually only warns on an engines mismatch unless engine-strict is set (Not verified; check npm docs).
+  Evidence: architecture R-4, ADR-9, sec 5 (Node version pin row).
+  Impact:   NFR-2 may not be enforced in CI; the two sections disagree on what the Jenkinsfile does.
+  Recommendation: Align R-4 and ADR-9 on one behaviour.
+  Status:   RESOLVED (stated text amendment, user "approve by default"). R-4, ADR-9, the Jenkinsfile row and the Node
+            version pin row now say the same: the pipeline prints node --version and fails if the major is not 22;
+            engines and .nvmrc are informative (CH-18, CH-21, CH-30). Not verified: whether npm only warns on an engines
+            mismatch (check the npm docs).
+
+DR-15  Low  E2 / E7
+  Finding:  validate() is listed as a responsibility of both middleware/ and validation/ ("validate() contract"), while
+            the folder layout puts validate.js in middleware/. routes/ "Depends on: controllers, validation" but the
+            diagrams show routes calling the validate middleware. package.json, README, Jenkinsfile config files are
+            cited by traceability (FR-1) but have no row in the component table.
+  Evidence: architecture sec 4 (middleware/, validation/, routes/ rows), sec 7, sec 9 (FR-1).
+  Impact:   Overlapping responsibilities; no functional effect.
+  Recommendation: Give validate() one owner and align the Depends-on column with the diagrams.
+  Image note (addendum): the image shows one node "validate middleware (Ajv)" inside the middleware chain with an
+            edge routes/ -> validate. That supports giving validate() to middleware/ and adding middleware to the
+            routes/ "Depends on" cell. Severity unchanged.
+  Status:   RESOLVED (stated text amendment). middleware/ is the sole owner of validate(); validation/ holds the Ajv
+            factory and schemas; routes/ depends on middleware (validate); new row "Project files (root)" for package.json,
+            README and the other config files (CH-10, CH-11, CH-12, CH-18).
+
+DR-16  Low  E7 / E4
+  Finding:  Graceful SIGTERM/SIGINT shutdown is designed (server.js) but no FR or NFR asks for it, its timeout is listed
+            as Not Found (sec 10.4), and nothing tests it. Without a bounded timeout, open keep-alive connections can
+            delay exit indefinitely.
+  Evidence: architecture sec 4 (server.js row), sec 10.4; requirements sec 3-4 (no shutdown requirement).
+  Impact:   Added behaviour with an undefined edge case; small.
+  Recommendation: Either bound it with a stated timeout or remove it from scope (decision D-4).
+  Status:   RESOLVED (decision D-4, default (a): keep it, bounded). SHUTDOWN_TIMEOUT_MS, default 10000 (a
+            Recommendation), is in the config contract; the shutdown is bounded and removed from the Not Found list
+            (CH-7, CH-22, CH-33). The timeout path is not covered by an automated test; the close path is (server-start
+            test). Not verified: how connections are closed after the timeout (Node API choice for the plan).
+
+DR-17  Low  E5
+  Finding:  The per-request log line records "path" (6.1); redaction covers headers and named fields only. If "path" is
+            the full URL, query-string values (for example a token passed in a query) would be logged in clear. Not
+            verified how pino-http serializes the URL.
+  Evidence: architecture sec 6.1 (log line), ADR-7; requirements NFR-3, AC-9.
+  Impact:   Possible secret in logs for future routes; no secret-bearing route exists today.
+  Recommendation: State that the logged path excludes the query string (or that query values are redacted).
+  Status:   RESOLVED (stated text amendment). The logged path is the pathname without the query string and query values
+            are never logged (middleware row, 6.1, ADR-7; CH-10, CH-23, CH-30). Not verified: how pino-http
+            serializes the URL; a custom request serializer may be needed, check with a captured log line.
+
+DR-18  Low  E5 / C   -- Needs Clarification (reported to caller; requirements not argued with)
+  Finding:  NFR-5 says secrets come from environment variables "never from files"; Q3 (approved) allows a local .env. The
+            architecture reads .env in development/test while the config row says "must not keep secrets in files".
+  Evidence: requirements sec 4 (NFR-5), sec 9 (Q3); architecture sec 4 (config/ row), sec 6.0.
+  Impact:   Ambiguity only; likely both are satisfied if the git-ignored .env counts as the environment mechanism.
+  Recommendation: Confirm that reading a git-ignored local .env in development/test is within NFR-5 (decision D-7).
+  Status:   RESOLVED (decision D-7). Recorded as architecture assumption AS-7 and in the config/ row; the .env is
+            read only by readEnvironment() (CH-8, CH-22, CH-30, CH-33). The requirements file was NOT edited (not allowed
+            for this role). Report to the caller: the requirements owner may want to add the same clarification to the
+            NFR-5 wording; that is the human's call.
+
+DR-19  Low  E6
+  Finding:  The tests promised for AC-9 (redaction with a fake secret) and AC-7 (envelope meta) need injection points
+            that are not stated: a log destination stream for the logger factory and a clock for the timestamp.
+            createApp already accepts a logger, but the logger factory itself is not described as accepting a stream.
+  Evidence: architecture sec 4 (logger/, http/response rows), ADR-7 consequences.
+  Impact:   Tests tend to depend on stdout capture or real time (NFR-8 risk).
+  Recommendation: State the two injection points.
+  Status:   RESOLVED (stated text amendment). createLogger({level, pretty, stream}) takes an injectable destination
+            stream and createEnvelope({now}) an injectable clock (CH-9, CH-14, CH-17, CH-26, CH-30).
+
+--- Addendum findings from the component diagram image check (section 4A). All status OPEN. None blocks the design;
+    all are text or diagram amendments. ---
+
+DR-20  Low  E3 / E4 / C
+  Finding:  The component diagram (Mermaid 3.1 and the PNG) omits two flows that sections 4 and 6 require. (a) No edge
+            express.json -> central error handler (body-parser 400/413), and no edge for non-AppError errors (unexpected
+            exceptions, async rejections forwarded by the wrapper): errors/ is drawn only as the target of three "throws"
+            edges (validate, controllers, not-found). (b) No response return path: http/response and the error handler
+            have no edge to the client or to server.js; the ONLY edge leaving http/response goes to fixtures/spring/.
+            A reader of the component view would conclude that the envelope factory feeds the fixtures and that nothing
+            answers the client.
+  Evidence: architecture-component-diagram.png (edges out of express.json, http/response, central error handler);
+            sec 3.1 Mermaid lines for Body, Resp, ErrH (no Body-->ErrH, no Resp-->Client); sec 4 error-handler row
+            ("maps ... body-parser errors ... and unknown errors (500)"); sec 6.1 step 9 (E-->>C); sec 6.2 steps 8-9.
+  Impact:   The diagram understates the error path that FR-5 and NFR-7 depend on and reads as if responses are never
+            returned; no functional effect on the implementation, but it is the one picture reviewers will use.
+  Recommendation: Add an edge express.json -> central error handler, a generic "any error" edge into the central error
+            handler for unknown errors, and an edge from http/response (and the error handler) back to the client in
+            3.1 and 3.2, label the unlabeled routes -> not-found edge "no route matched", then regenerate the PNG. Do this
+            together with the DR-13 fix. No new component is needed.
+  Status:   RESOLVED (decision D-8, text). 3.1 and 3.2 now have Body -> central error handler (400, 413), a sync-throw and
+            async-rejection edge through the async-handler wrapper to the handler (covers unexpected errors), response
+            edges from controllers/ and the handler to the Client, and the label "no route matched" (CH-4, CH-6). PNG
+            outdated until regenerated by the human.
+
+DR-21  Low  C
+  Finding:  The edge http/response -> fixtures/spring/ ("shape compared with") is dotted in the Mermaid source but drawn
+            as a solid line in the PNG (the other dotted edge, Jenkins -> playwright/, is correctly dotted, so the
+            renderer does support dotted lines). Drawn solid, a runtime component appears to read the fixtures, which
+            contradicts the fixtures/spring/ row ("Must not: be loaded by the running app") and ADR-5. Also, the
+            comparison is performed by the tests/ contract harness (6.3 use (b); ASCII 3.2 footer), not by the envelope
+            module, so the edge also misattributes the actor; tests/ -> fixtures/spring/ ("reads shapes") already shows
+            the real relation.
+  Evidence: architecture-component-diagram.png (line from http/response to fixtures/spring/, label "shape compared
+            with"); sec 3.1 Mermaid "Resp -.->|shape compared with| Fix"; sec 4 (fixtures/spring/ row); ADR-5; sec 6.3.
+  Impact:   Misleading dependency direction between runtime code and test data; image does not match its own source.
+  Recommendation: Regenerate so the edge is dotted and labelled as test-time only, or drop it in favour of the existing
+            tests/ -> fixtures edge. This is a diagram text/style fix; no design change.
+  Status:   RESOLVED (decision D-8, text). The http/response -> fixtures edge was removed; tests/ -> fixtures/spring/
+            ("reads shapes (contract harness)") shows the real relation (CH-4). PNG outdated until regenerated by the human.
+
+DR-22  Low  C
+  Finding:  The ASCII version (3.2) and the Mermaid/PNG disagree on two edges. (a) ASCII draws config/ feeding logger/
+            ("+--> logger/ (pino + redaction)" under config/), and the section 4 logger row says "Depends on: config";
+            the Mermaid and PNG draw server.js -> logger/ and no config/ -> logger/ edge. (b) In the ASCII the Jenkins
+            and Maintainer arrows run down through the Node 22 process border and end there, which reads as if they
+            interact with the process; in the Mermaid/PNG the targets are tests/ and fixtures/spring/ (correct per
+            sec 4 and 6.3).
+  Evidence: sec 3.2 ASCII (config/logger lines; Jenkins/Maintainer arrows at the process border); sec 3.1 Mermaid
+            (Server --> Log, no Cfg --> Log); sec 4 (logger row); PNG.
+  Impact:   Two representations of the same architecture answer "who builds the logger" differently; this overlaps the
+            DR-3 start-up decision.
+  Recommendation: After decision D-2 (DR-3), make 3.1, 3.2 and the logger row show the same dependency; end the
+            Jenkins and Maintainer arrows at their real targets in the ASCII.
+  Status:   RESOLVED (decision D-8 after D-2, text). 3.1, 3.2, the logger row and section 6.0 agree: server.js builds the
+            logger, there is no config/ -> logger/ edge; the ASCII ends the Jenkins and Maintainer arrows at tests/,
+            Jenkinsfile, playwright/ and fixtures/spring/ (CH-3, CH-4, CH-6, CH-9).
+
+DR-23  Low  E5 / C
+  Finding:  Trust-boundary labelling. The node ".env (local, git-ignored) / process env" is drawn inside the group
+            "Repository artifacts (not runtime)". config/ reads it at runtime at start-up (6.0 C1), process env is not a
+            repository artifact, and a local .env holds secrets and is explicitly NOT committed. The ASCII places
+            "process env" inside the Node process box. Everything else on the boundary is drawn correctly: external
+            actors (Maintainer, API client, Playwright API tests, Jenkins) outside; server.js, app.js, middleware,
+            routes, controllers, response, errors, config, logger inside the "Node 22 process" box; fixtures/spring/,
+            tests/, playwright/ in repository artifacts.
+  Evidence: PNG (.env node in the right-hand group, edge "reads" from config/ crossing the Node 22 boundary);
+            sec 3.1 Mermaid REPO subgraph; sec 3.2 ASCII; sec 6.0 C1; ADR-6; requirements NFR-5, Q3.
+  Impact:   A secret-bearing runtime input is shown as a repository artifact; weakens the "secrets never in the repo"
+            message of the diagram. No functional effect.
+  Recommendation: Move ".env / process env" to its own "Runtime environment (outside the process)" group, or rename the
+            group so it does not claim ".env" is a repository artifact; keep the edge direction. Do not challenge NFR-5 or
+            Q3 (see DR-18 for the wording question).
+  Status:   RESOLVED (decision D-8, text). ".env / process env" is now in its own group "Runtime environment (outside the
+            process, not a repository artifact)" in 3.1 and in its own box in 3.2; edge direction unchanged (CH-3, CH-6).
+
+DR-24  Low  E2 / C
+  Finding:  Section 4 components missing or merged in the image. (a) The mandatory async wrapper (middleware/async-handler.js:
+            section 4 middleware row, ADR-2, sec 7) is not drawn, so the diagram cannot show how async rejections
+            reach the central error handler. (b) validation/ (shared Ajv instance, schemas, validate() contract) has no
+            node; it is folded into "validate middleware (Ajv)". (c) The Jenkinsfile component appears only as the
+            external "Jenkins pipeline" actor; the Jenkinsfile itself is not drawn as a repository artifact (package.json,
+            README and config files are also absent; already DR-15). Components drawn but not rows in section 4:
+            Maintainer/user, API client/probe, Playwright API tests (running instance of playwright/), express.json (a
+            built-in middleware named in app.js and middleware rows), .env/process env (config/ dependency); these are
+            explainable and are not findings.
+  Evidence: PNG node list; sec 3.1 Mermaid nodes; sec 4 (middleware/, validation/, Jenkinsfile rows); ADR-2; sec 7.
+  Impact:   The key Express 4 mechanism (FR-5, NFR-7) has no place in the component view.
+  Recommendation: Add an async-handler node on the routes -> central error handler path, and either add a validation/
+            node or state in the node label that it combines middleware/validate and validation/ (aligns with DR-15).
+  Status:   RESOLVED (decision D-8, text). 3.1 draws the AsyncW node (wrapper, in the middleware chain), a Val node for
+            validation/ with edges from Validate and Cfg, and a Jfile node (Jenkinsfile) run by Jenkins; the ASCII has
+            the same elements (CH-3, CH-4, CH-6). The wrapper node does not name an owner (DR-11 DEFERRED to the plan, D-9).
+
+DR-25  Low  E3 / C   (Playwright gate depiction)
+  Finding:  The disabled Playwright stage IS shown: the node reads "DISABLED in Jenkins until permission" and the edge
+            Jenkins -> playwright/ is dotted with "only if RUN_PLAYWRIGHT=true (default false)". Residual defects: (a) the
+            gate is drawn only on the Jenkins edge; the edges playwright/ -> Playwright API tests and Playwright API tests
+            -> server.js ("HTTP, BASE_URL") are solid and unmarked, whereas the ASCII marks that arrow "(only when
+            enabled)"; (b) the node text limits the gate to Jenkins, while OQ-7c and ADR-8 say Playwright is not run at all
+            until the user gives permission (the root script test:api in sec 7 is "run only on request"), and who starts
+            the app is deferred, which the image does not show.
+  Evidence: PNG (Playwright node, dotted bottom edge, solid edges to server.js); sec 3.1 Mermaid PW, PWP edges; sec 3.2
+            ASCII ("only when enabled"); sec 4 (playwright/ and Jenkinsfile rows); ADR-8, ADR-9; OQ-7c.
+  Impact:   Reader may think Playwright runs outside Jenkins freely, or that the HTTP edge is live now. No functional
+            effect; the mandated gate itself is respected.
+  Recommendation: Mark the Playwright -> server.js edge dotted/"gated" in 3.1 and the PNG, and word the node "not run
+            until the user gives permission (Jenkins stage RUN_PLAYWRIGHT=false)". Keep the gate; do not change it.
+  Status:   RESOLVED (decision D-8, text). The Playwright -> server.js and playwright/ -> Playwright edges are dotted
+            "gated, not run until permission"; the node text says "not run until the user gives permission"; the Jenkins
+            stage default RUN_PLAYWRIGHT=false is unchanged (CH-3, CH-4, CH-6). The gate itself was not changed. The
+            deferred "who starts the app" is still not drawn (it is a deferred decision, not a defect).
+
+DR-26  Low  C
+  Finding:  Start-up wiring and request path are mixed in one edge style. The diagram runs the request as
+            Client -> server.js -> app.js -> request-context -> express.json -> routes/, i.e. through server.js and
+            app.js, whereas sec 6.1 starts at request-context and sec 4 says server.js "Must not contain ... request
+            handling" and app.js only assembles the app. Server -> App and Server -> Config/Logger are start-up (build
+            time) edges; Client -> Server is a request-time edge.
+  Evidence: PNG (edges HTTP request -> server.js, server.js -> app.js, app.js -> request-context); sec 3.1 Mermaid
+            lines for Client, Server, App; sec 4 (server.js, app.js rows); sec 6.0 and 6.1.
+  Impact:   Mild misreading of who handles a request; also hides that the Jest edge ("in-process") targets createApp,
+            not the process started by server.js (see DR-9).
+  Recommendation: Label the server.js edges "creates / start-up" and let the request edge enter at "listen" on
+            server.js and continue to request-context, or add one sentence under 3.1 saying edges mix start-up and
+            request time.
+  Status:   RESOLVED (decision D-8, text). server.js edges are labelled "start-up: ...", the client edge "HTTP request
+            (listen)", the request path enters through App -> request-context, and a reading note under 3.1 explains
+            start-up versus request time and the in-process tests edge (CH-4, CH-5).
+
+Count by severity: High 1 (DR-1); Medium 10 (DR-2 to DR-11); Low 15 (DR-12 to DR-26). Total 26 findings.
+  (Before the addendum: High 1, Medium 10, Low 8, total 19. Addendum adds 7 Low: DR-20 to DR-26. No finding changed
+  severity in Pass 2.)
+Count by status after Pass 2b (2026-12-21; Pass 2 had 24 RESOLVED, 1 DEFERRED, 1 OPEN):
+  RESOLVED 24: DR-2 to DR-10 (9 Medium), DR-12 to DR-26 (15 Low).
+  DEFERRED  2: DR-1 (High; design owner assigned, the token rotation itself is NOT done) and DR-11 (Medium; D-9: owner of
+               the async wrapper and the extraRouters mount point are decided in the implementation plan).
+  OPEN      0.
+  ACCEPTED_RISK 0.
+  Total 26 (24 + 2). Note: the caller expected 23 RESOLVED; recounting the findings gives 24 (9 Medium + 15 Low), and
+  26 - 24 - 2 = 0, so 24 is the consistent figure.
+  By severity: High 1 (DEFERRED); Medium 10 (9 RESOLVED, 1 DEFERRED); Low 15 (15 RESOLVED).
+  "RESOLVED" means: the architecture TEXT was amended as agreed. It is not a claim that anything was built or tested;
+  tool-dependent points stay "Not verified" (section 9). For DR-13 and DR-20 to DR-26 the PNG files are still outdated
+  until the human regenerates them.
+
+======================================================================================================
+4A. DIAGRAM IMAGE CHECK  (addendum; file: architecture-component-diagram.png, 1568 x 536 px)
+======================================================================================================
+Method: the PNG was read as an image and re-read with 2x and 3x zoomed crops (temporary crops outside the repository,
+deleted afterwards). Each of the 27 edges in the Mermaid source (3.1) was looked up in the image. Not verified: the
+renderer that produced the PNG; whether the PNG was regenerated from the final Mermaid (see timestamp note below).
+
+Result in short: the image is a faithful render of the Mermaid source for nodes, labels and edge direction (all 27 edges
+present, no stale label). Differences found: one edge style (solid instead of dotted, DR-21), omissions that the Mermaid
+shares (DR-20, DR-24), and text inconsistencies with the ASCII and sections 4/6 (DR-22, DR-23, DR-25, DR-26). No
+contradiction of a user decision. No finding blocks the design; verdicts unchanged (PARTIAL stays PARTIAL).
+
+Check 1 - Components (section 4 vs image)
+  Present as drawn nodes: server.js, app.js, config/, logger/, routes/, controllers/, http/response, errors/, central
+  error handler, request-context + pino-http, validate middleware (Ajv), not-found middleware, fixtures/spring/, tests/
+  (Jest ESM), playwright/ (tsconfig, config, tests; deps in ROOT package.json).
+  Present but merged or reduced: validation/ (folded into the validate node), Jenkinsfile (external "Jenkins pipeline").
+  In section 4 but NOT in the image: async-handler (DR-24). Not in the image and already DR-15: package.json, README,
+  eslint, jest config.
+  In the image but not a section 4 row: Maintainer, API client/probe, Playwright API tests, express.json, .env/process
+  env. All are explainable (actors, built-in middleware, config dependency). Nothing is drawn that no requirement needs.
+
+Check 2 - Arrows (image vs Mermaid vs ASCII vs section 6)
+  Mermaid vs image: all 27 edges present, directions and labels equal (HTTP request, HTTP BASE_URL, reads, throws x3,
+  in-process, reads shapes, shape compared with, npm ci lint jest (junit), only if RUN_PLAYWRIGHT=true (default false),
+  supplies samples). Dotted: Jenkins -> playwright/ is dotted in the image; http/response -> fixtures is SOLID in the
+  image but dotted in the Mermaid (DR-21). Three unlabeled edges (routes -> not-found, errors -> error handler,
+  playwright/ -> Playwright API tests) are the same in the source; the first one means "no route matched" (6.2) but
+  is not labelled (included in DR-20 recommendation as a label tweak only).
+  Order of middleware: the image edges give request-context -> express.json -> routes/ -> validate -> controllers, with
+  not-found and the error handler off the routes/ path. This matches 6.1 and 6.2. Errors go: validate, controllers,
+  not-found -> errors/ -> central error handler -> http/response and logger; matches 6.2 except the body-parser and
+  unknown-error edges, which are missing (DR-20). Who calls whom: tests/ -> app.js only (consistent with createApp
+  injection; no tests -> server.js edge, see DR-9); Jenkins -> tests/ (solid) and Jenkins -> playwright/ (dotted)
+  match 4 and ADR-9.
+  ASCII vs Mermaid: differences listed in DR-22 and DR-25.
+  Informational (not findings): the image stacks the "Middleware chain" box top to bottom as error handler, validate,
+  not-found, express.json, which is the reverse of execution order for express.json; the edges carry the true order,
+  and routes/ sits outside the box while validate and not-found sit inside it. Also errors/ is drawn as a flow node
+  between the throwing components and the error handler, although it is a class module (6.2 draws the throw going
+  straight to the handler); acceptable as notation.
+
+Check 3 - Trust boundaries and the Playwright gate
+  Drawn correctly: external actors outside; Node 22 process box holds the runtime components; repository artifacts box
+  holds fixtures, tests, playwright/ (and, wrongly, .env: DR-23). The edges that cross the boundary are the expected ones
+  (HTTP request, HTTP BASE_URL, config reads env, in-process). The process-box title ("all input below is untrusted
+  until validated") is odd wording because config, logger and errors are not input; informational only.
+  Gated Playwright: shown as disabled by node text and a dotted, labelled Jenkins edge. Residual issues in DR-25.
+
+Check 4 - Readability
+  Labels are legible at native size (about 9 px text); at "fit to screen" they are small. Layout is very wide (about 2.9:1)
+  with long wrap-around edges (supplies samples across the top, npm ci/jest and the dotted gate across the bottom), and
+  several edges converge on logger/ and errors/. This is informational (Low at most, not a finding): readable when
+  zoomed. Edge ownership near the left boundary (the two edges into server.js and the Playwright round trip) could be
+  traced only after zooming.
+
+Check 5 - Recorded decisions reflected? (no stale content found)
+  /api/v1/health: yes (routes/ node). Express 4.x pinned: not shown in the image (not required; the version is in the
+  text). ES modules: shown only as "Jest ESM"; the "type": "module" decision is not drawn (not required). Ajv: yes
+  (config/ and validate). Bare Express, no helmet: yes (express.json "defaults, no hardening"; no security node).
+  One root package.json: yes (playwright/ "deps in ROOT package.json"). fixtures/spring/: yes. Playwright gated and
+  RUN_PLAYWRIGHT default false: yes. Provisional envelope: shown as "envelope factory" (no shape in the image; fine).
+  No stale label found. Timestamp note: the PNG file time (21:40:32) is 26 s before the last save of
+  architecture-output.text (21:40:58); I found no content difference, but verify that the PNG is regenerated whenever
+  3.1 is amended (it must be regenerated anyway after DR-20, DR-21, DR-25).
+
+Effect on earlier findings (also noted inline): DR-3, DR-4, DR-6, DR-7, DR-8, DR-9, DR-11, DR-15 get supporting
+image notes, no change of severity or status. DR-13 is CORRECTED (the "component diagram consistent with the tables"
+sentence is withdrawn; the gap is recorded as DR-20). DR-1, DR-2, DR-5, DR-10, DR-12, DR-14, DR-16 to DR-19: no image
+evidence, unchanged.
+
+======================================================================================================
+5. MAINTAINABILITY ASSESSMENT
+======================================================================================================
+Must stay (each tied to a requirement or user answer): layered folders and createApp(options) (AC-2, tests); single
+envelope factory (FR-8); typed errors plus one central handler plus mandatory async wrapper (FR-5, Express 4 pin);
+validate middleware with one Ajv library (FR-6, OQ-8); frozen validated config (FR-7); pino with redaction (FR-10,
+NFR-3); fixtures outside src/ (FR-9); gated Playwright project and Jenkinsfile (FR-11, FR-12).
+Could be simplified (optional, Low): graceful shutdown (DR-16); validation/common.js and config/environments.js
+carry nothing until endpoints exist (create them when first needed); the duplicated validate() ownership (DR-15).
+Nothing mandated was counted as complexity.
+Pass 2: graceful shutdown was KEPT by the human (D-4 default (a)) and is now bounded by SHUTDOWN_TIMEOUT_MS, so the
+"could be simplified" item for shutdown is closed. validate() has one owner. The Pass 2 additions that must stay, each tied
+to a finding: two Ajv instances from one factory (DR-4), the pre-config stderr line (DR-3), readEnvironment versus pure
+loadConfig (DR-5), three extra error codes and the pass-through rule (DR-7), pure envelope builders with request id argument
+(DR-6). validation/common.js and config/environments.js are still empty until an endpoint needs them (optional, Low).
+
+======================================================================================================
+6. DECISIONS NEEDED FROM THE HUMAN
+======================================================================================================
+Pass 2 status: D-1 to D-8 below were DECIDED (answers verbatim in section 7) and applied. The text below is the Pass 1
+wording, kept so that each "proposed default" can be compared with what was applied. D-9 (new in Pass 2) was DECIDED
+in Pass 2b (option (c)); no decision is open.
+
+D-9 (NEW in Pass 2, DECIDED 2026-12-21: option (c), "Leave it to the plan")  Ownership of the mandatory async wrapper and mount point of extra routers (DR-11, Medium).
+     Why: DR-11 was not mapped to D-1 to D-8 in Pass 1 (a gap in this review's own decision list). R-3 says the router
+     registry applies the wrapper, ADR-2 says every async handler and middleware is registered through async-handler.js,
+     and routes/ "must not contain logic beyond wiring". Tests mount probe routers through createApp({ extraRouters }),
+     which bypasses the registry.
+     Proposed default: (a) ONE owner and ONE rule: the router registry wraps every handler it mounts (so authors write
+     plain async handlers), the same function is applied to extraRouters, and extraRouters are mounted inside the /api/v1
+     prefix before not-found. The lint or review item of ADR-2 stays as a Recommendation.
+     Options: (a) default; (b) each author wraps (ADR-2 wording), the registry only mounts, extraRouters mounted before
+     not-found at the root with their own prefix; (c) leave it to the implementation plan and only remove the R-3 versus
+     ADR-2 contradiction by deleting one of the two statements.
+     Not verified: whether wrapping at the router level is possible for all Express 4 route forms; check with a short spike.
+     DECIDED (Pass 2b): option (c). Applied: only the R-3 versus ADR-2 contradiction was removed (R-3 reworded, CH-34). The
+     owner (registry versus each author) and the extraRouters mount point are decided in the implementation plan, which
+     must flag them as an open item. The proposed default (a) was NOT applied.
+
+Batch 1 (4 decisions)  [DECIDED, applied]
+D-1  Q10 token (DR-1).
+     Proposed default: (a) make "rotate token and use an env reference" the first implementation-plan task, before any
+     commit, and record Q10 as owned by the plan.
+     Options: (a) default; (b) you rotate it yourself now and confirm in chat, plan only verifies; (c) only add .mcp.json
+     to .gitignore (does not remove the credential; not recommended).
+D-2  Start-up contract for config, logger and Ajv (DR-3, DR-4, DR-5).
+     Proposed default: (a) loadConfig(env) as a function with a stated required/default table and NODE_ENV default;
+     a minimal pre-config error report for invalid config; two Ajv instances built by one factory (coercing for
+     env/query, strict non-coercing for body).
+     Options: (a) default; (b) keep one Ajv instance and no coercion, with env values converted by hand in config/;
+     (c) leave the details to the implementation plan and only amend ADR-3 to remove the contradiction.
+D-3  Error mapping and envelope interface (DR-6, DR-7).
+     Proposed default: (a) add codes for malformed JSON and too-large body, pass other client (4xx) errors through by
+     status, delegate to Express when headers are already sent; the factory takes the request id as an argument and
+     the clock is injectable.
+     Options: (a) default; (b) map every non-AppError to 500 except malformed JSON (400) and too large (413);
+     (c) leave to the implementation plan.
+D-4  Process lifecycle (DR-8, DR-9, DR-16).
+     Proposed default: (a) server.js exports a start function with injected config and port (testable, covers AC-1),
+     logs unhandled rejections and exits non-zero, and keeps graceful shutdown with a bounded timeout.
+     Options: (a) default; (b) same, but drop graceful shutdown from scope; (c) AC-1 verified manually until Playwright
+     is permitted, no start function.
+
+Batch 2 (3 decisions)  [DECIDED, applied]
+D-5  Jest scope and ESM invocation (DR-2, DR-12; Constraint risk, Jest/ESM stay).
+     Proposed default: (a) amend the architecture: Jest runs tests/ only, invoked through node with the experimental
+     flag (portable across Windows and Linux).
+     Options: (a) default; (b) scope only, keep NODE_OPTIONS and accept a Windows workaround; (c) verify first at
+     implementation time and amend afterwards.
+D-6  AC-8 harness comparison rule (DR-10).
+     Proposed default: (a) define now: compare the top-level key set and JSON types of the envelope output with the
+     fixture of the same kind (success/error); malformed manifest or missing file fails; empty manifest reports SKIPPED.
+     Options: (a) default; (b) defer the rule until samples exist, keep only parse and manifest checks now (AC-8 stays
+     Partial); (c) leave as designed.
+D-7  NFR-5 and .env (DR-18). Question for the requirements owner, not a design change.
+     Proposed default: (a) yes, a git-ignored local .env in development/test is allowed under NFR-5 (as Q3 says).
+     Options: (a) default; (b) no .env at all, environment variables only; (c) leave unresolved.
+Batch 3 (addendum, 1 decision)  [DECIDED, applied]
+D-8  Diagram amendments (DR-13, DR-20 to DR-26).
+     Proposed default: (a) in Pass 2 amend sections 3.1 and 3.2 text (missing edges, dotted/gated edges, .env group,
+     async-handler node, logger dependency per D-2) and ask the human or the architect-agent to regenerate the PNGs
+     (this reviewer does not modify images).
+     Options: (a) default; (b) amend only DR-13, DR-20 and DR-21 (the ones that misstate error handling and runtime
+     dependencies) and accept the other Low items; (c) accept all diagram findings as ACCEPTED_RISK and leave the diagrams.
+Remaining Low findings (DR-13, DR-14, DR-15, DR-17, DR-19, DR-20 to DR-26) need no separate decision beyond D-8: proposed
+default is to apply the stated text amendments in Pass 2 unless you say otherwise.
+
+======================================================================================================
+7. AGREED DESIGN DECISIONS (verbatim answers, date)
+======================================================================================================
+Recorded in Pass 2 on 2026-12-21. The human's answers are quoted word for word. "approve by default" means: the
+PROPOSED DEFAULT written in section 6 for that decision is accepted as written there. This file does not reinterpret it.
+
+Decision | Date of answer | Findings                    | Human's answer (verbatim)                       | Accepted content
+---------|----------------|-----------------------------|-------------------------------------------------|---------------------------------------
+D-1      | 2026-12-20     | DR-1                        | "approve by default"                            | Section 6, D-1 default (a)
+D-2      | 2026-12-20     | DR-3, DR-4, DR-5            | "approve by default"                            | Section 6, D-2 default (a)
+D-3      | 2026-12-20     | DR-6, DR-7                  | "approve by default"                            | Section 6, D-3 default (a)
+D-4      | 2026-12-20     | DR-8, DR-9, DR-16           | "approve by default"                            | Section 6, D-4 default (a)
+D-5      | 2026-12-20     | DR-2, DR-12                 | "approve by default"                            | Section 6, D-5 default (a)
+D-6      | 2026-12-20     | DR-10                       | "approve by default"                            | Section 6, D-6 default (a)
+D-7      | 2026-12-20     | DR-18                       | "approve by default"                            | Section 6, D-7 default (a)
+Low text | 2026-12-20     | DR-14, DR-15, DR-17, DR-19  | "approve by default" (stated text amendments    | The "Recommendation" text of each
+amendments              | (DR-13 under D-8)           | for the Low findings, as listed by the human)   | finding, applied as text amendments
+D-8      | 2026-12-21     | DR-13, DR-20 to DR-26       | "Amend text, regenerate PNGs (Recommended)"     | Section 6, D-8 default (a): amend the
+                                                                                                    | Mermaid and ASCII in architecture 3.1
+                                                                                                    | and 3.2 (and the DR-13 lane error in
+                                                                                                    | 6.2). The human side, not this
+                                                                                                    | reviewer, re-renders the PNGs.
+D-9      | 2026-12-21     | DR-11                       | "Leave it to the plan"                          | Section 6, D-9 option (c): only remove
+                                                                                                    | the R-3 versus ADR-2 contradiction; the
+                                                                                                    | owner of the async wrapper (router
+                                                                                                    | registry versus each author) and the
+                                                                                                    | mount point of createApp({ extraRouters })
+                                                                                                    | are DECIDED IN THE IMPLEMENTATION PLAN
+                                                                                                    | (open item the planner must flag and
+                                                                                                    | resolve). The wrapper stays mandatory.
+
+Note on D-9 (recorded in Pass 2b, 2026-12-21): DR-11 (Medium, ownership of the mandatory async wrapper and the
+  createApp({extraRouters}) mount point) had not been mapped to D-1 to D-8 (a gap in this review's own Pass 1 decision
+  list, reported to the human in Pass 2). The human answered D-9 with "Leave it to the plan". This review did not pick an
+  owner. The text on this point was changed in CH-34 and CH-35 only; ADR-2 was NOT changed.
+
+======================================================================================================
+8. CHANGES MADE TO THE ARCHITECTURE
+======================================================================================================
+Pass 1 and the image-check addendum: none. Pass 2 (2026-12-21): the changes below were made to
+docs/EPMCDMETST-75773/architecture-output.text ONLY. The requirements file and the three PNG files were NOT touched (the
+human regenerates the PNGs). No application code, no commit. No mandated technology was changed. Each change cites its
+finding; changed places carry "(DR-n)" in the architecture text.
+
+Format: CH-n | section | before | after | findings / decision
+
+CH-1  | Header | Last updated 2026-12-20, no review note | Last updated 2026-12-21, new "Design review" header lines: amended for
+        D-1 to D-8, DR-11 NOT decided, PNGs not regenerated | all (record)
+CH-2  | Section 2 | no record of review decisions | new block "Design-review decisions" listing D-1 to D-8 in one line each; no fixed
+        constraint changed | D-1 to D-8
+CH-3  | 3.1 Mermaid nodes | PW label "DISABLED in Jenkins until permission"; Server "bootstrap, listen, shutdown"; no async node, no
+        validation/ node, no Jenkinsfile node; Cfg "env loading + Ajv schema validation"; Log "pino, redaction"; Env inside group
+        "Repository artifacts" | PW "not run until the user gives permission"; Server "start function, process entry, shutdown"; new
+        nodes AsyncW (async-handler wrapper, in the middleware chain), Val (validation/, Ajv factory), Jfile (Jenkinsfile in the
+        repository group); Cfg "readEnvironment, loadConfig(env), Ajv schema validation"; Log "pino, redaction, injectable stream";
+        Env moved to its own group "Runtime environment (outside the process, not a repository artifact)"; semicolons removed from
+        labels (Routes and playwright/ node) | DR-3, DR-4, DR-19, DR-22, DR-23, DR-24, DR-25
+CH-4  | 3.1 Mermaid edges | Server --> App, Server --> Cfg, Server --> Log unlabelled; Client edge "HTTP request"; PW solid; Routes -->
+        NotFound unlabelled; no Body --> ErrH, no AsyncW, no edges to the Client; Resp -.-> Fix "shape compared with"; no Cfg --> Val,
+        no Validate --> Val, no Jenkins --> Jfile | edges labelled "start-up: creates / readEnvironment, loadConfig / builds"; Client
+        "HTTP request (listen)"; PW dotted "gated, not run until permission" and PWP dotted to PW; Routes "no route matched"; new
+        Body "body-parser error (400, 413)" to ErrH, Ctrl "unexpected error or async rejection" to AsyncW and AsyncW "next(err)" to
+        ErrH; new Ctrl "JSON response" and ErrH "JSON error response" to Client; Resp -.-> Fix REMOVED (tests/ -> fixtures already
+        shows the real relation; label now "reads shapes (contract harness)"); new Cfg and Validate edges to Val; new Jenkins "runs"
+        Jfile; still NO Cfg --> Log edge | DR-3, DR-20, DR-21, DR-22, DR-24, DR-25, DR-26
+CH-5  | 3.1 reading note | none | new note: "start-up" edges are build time, the request path, the Client response edges, the in-process
+        tests edge, and "the PNG is outdated until regenerated" | DR-26, D-8
+CH-6  | 3.2 ASCII | one box with Jenkins and Maintainer arrows ending at the process border; config feeding logger/; process env inside the
+        Node box; no error edges, no response return, no async wrapper | redrawn in step with 3.1: Outside box (client, gated Playwright),
+        separate Runtime environment box, process box split into START-UP (server.js creates app.js, calls config/, builds logger/, NO
+        config/ -> logger/ edge, config/ uses the Ajv factory in validation/), REQUEST PATH and ERROR PATH (body-parser, validate,
+        not-found, controllers via async wrapper, all into the central error handler, response to the Client), and a repository block
+        where Maintainer and Jenkins arrows end at fixtures/spring/, tests/, Jenkinsfile and (dotted) playwright/ | DR-20, DR-22, DR-23,
+        DR-25, DR-26
+CH-7  | 4 server.js row | "Load config, build logger, call createApp, listen on PORT, handle SIGTERM/SIGINT graceful shutdown, log fatal
+        startup errors, exit non-zero if config invalid" (Satisfies FR-1, FR-7, AC-1) | exports start(options) with injected config,
+        logger and port (0 = ephemeral), returns a close function; process entry part: readEnvironment, loadConfig(env), build logger
+        from plain values, call start, graceful shutdown bounded by SHUTDOWN_TIMEOUT_MS, log unhandledRejection and uncaughtException
+        then exit non-zero, invalid config: ONE stderr line with key names only; Must not: register process-level handlers inside
+        start(); Satisfies adds NFR-7 | DR-3, DR-8, DR-9, DR-16 (D-2, D-4)
+CH-8  | 4 config/ row | "Read process.env (and .env in development/test only) ... expose a frozen object"; Must not "keep secrets in
+        files"; Depends on "env, Ajv" | two functions: readEnvironment() (process.env plus git-ignored .env when NODE_ENV, default
+        development, is development or test; only server.js uses it) and pure loadConfig(env) (defaults, validation with the coercing
+        instance, frozen result; used by server.js and tests); Must not: "commit or ship secrets in files (the git-ignored local .env
+        is the only file source, development/test, NFR-5 reading confirmed by D-7)" and "read process.env or .env inside loadConfig";
+        Depends on "env, validation/ajv.js (factory only)" | DR-4, DR-5, DR-18 (D-2, D-7)
+CH-9  | 4 logger/ row | "Create the pino instance ... level from config"; Depends on "config, pino" | createLogger({level, pretty, stream}),
+        injectable destination stream; Must not import config/ (gets plain values from server.js); Depends on "pino" | DR-19, DR-22
+        (D-2)
+CH-10 | 4 middleware/ row | listed validate() without owner detail; Depends "logger, errors, response"; logged path unspecified | middleware/
+        is the SOLE owner of validate(), uses schemas and Ajv instances from validation/; request id set on req and as response
+        header; logged path = pathname without query string, query values never logged (Must not: log query strings); Depends adds
+        validation. The async-handler wording is UNCHANGED (DR-11 open) | DR-15, DR-17
+CH-11 | 4 validation/ row | "Ajv instance (one shared ...), JSON Schemas and the validate() contract"; Depends "Ajv, errors"; Satisfies FR-6,
+        NFR-6, AC-6 | Ajv factory createAjv(options) building TWO instances (coercing for env/query/params, strict non-coercing for body),
+        compiled schemas, shared helpers; no validate(); Must not: coerce body values, import middleware/ or config/; Depends "Ajv";
+        Satisfies adds FR-7 | DR-4, DR-15 (D-2)
+CH-12 | 4 routes/ row | Depends on "controllers, validation" | "controllers, middleware (validate)" | DR-15
+CH-13 | 4 controllers/ row | "return data via the response helper" | "build the body with the response factory (success(data,
+        requestId)) and send it with res" | DR-6
+CH-14 | 4 http/response row | "THE single place that builds success and error bodies"; Must not "Be bypassed ..., leak stack traces"; no
+        interface | pure body builders (never write to res), createEnvelope({now}), success(data, requestId), error(code, message,
+        details, requestId), caller sets the status and sends the body, injectable clock; Must not: write to res, read the request;
+        Depends on none (now true) | DR-6, DR-19 (D-3)
+CH-15 | 4 errors/ row | "error code list" only | list = VALIDATION_ERROR 400, NOT_FOUND 404, INTERNAL_ERROR 500 (user-confirmed, unchanged) plus
+        Recommendations MALFORMED_JSON 400, PAYLOAD_TOO_LARGE 413, CLIENT_ERROR (other 4xx, status kept) | DR-7 (D-3)
+CH-16 | 4 middleware/error-handler row | "maps AppError, body-parser errors ... and unknown errors (500)" | explicit mapping order (AppError,
+        malformed JSON, too large, other 4xx pass-through with CLIENT_ERROR and a generic message, everything else 500); builds the body
+        with http/response and sends it; headers already sent or mapping/factory failure: log then next(err) to Express; Must not: write
+        a second response, echo input values | DR-7 (D-3)
+CH-17 | 4 tests/ row | Must not "depend on network or real env files"; Depends "app, fixtures" | adds start() test on an ephemeral port
+        (AC-1), injected log stream and clock; Must not: depend on an EXTERNAL network, collect playwright/ specs, pass no env to
+        loadConfig; Depends adds server (start); Satisfies adds AC-1 | DR-2, DR-5, DR-9, DR-19
+CH-18 | 4 Jenkinsfile row and new "Project files (root)" row | Jenkinsfile: no node version rule; no row for package.json, README, etc. |
+        Jenkinsfile prints node --version and FAILS if the major is not 22; new row for package.json, .nvmrc, .gitignore,
+        .env.example, eslint.config.js, jest.config.js (scope tests/ only), README.md | DR-14, DR-15, DR-2
+CH-19 | 5 Jest ESM row | "Node flag --experimental-vm-modules (e.g. via NODE_OPTIONS in the npm test script)" | flag passed to node DIRECTLY
+        in the test script (node --experimental-vm-modules <path to the jest bin>), NODE_OPTIONS prefix not portable to Windows,
+        jest object imported from @jest/globals (Not verified), Jest roots/testMatch limited to tests/ | DR-2, DR-12 (D-5)
+CH-20 | 5 Ajv options row | "coerceTypes only for env config and query/params" (one shared instance) | TWO instances from ONE factory; coerceTypes is
+        fixed at instance creation | DR-4 (D-2)
+CH-21 | 5 Linting row, Node version pin row | ESLint "not set up for playwright/"; pin "makes NFR-2 checkable" | ESLint ignores playwright/;
+        pin is informative (npm may only warn, Not verified), the Jenkins check enforces | DR-2, DR-14
+CH-22 | 6.0 Startup | C1 to C3, expected variables list | order C1, C2, C0 (pre-config stderr report, key names only, process.stderr.write, only
+        direct stderr write in src/), C3, C4; NODE_ENV default and the .env decision point; loadConfig pure, tests pass env explicitly;
+        new config contract table (NODE_ENV, PORT, HOST, LOG_LEVEL, API_PREFIX, SHUTDOWN_TIMEOUT_MS: required "no", defaults as
+        Recommendations); no required variable so a clean checkout starts | DR-3, DR-5, DR-16, DR-18 (D-2, D-4, D-7)
+CH-23 | 6.1 Mermaid and ASCII | "H->>E: success(data)", "E-->>C: 200 JSON envelope + request id header"; log line "path" | request id set on req
+        and as header by request-context; success(data, requestId); E returns the body to H, H sends the 200 JSON to C; logged path
+        WITHOUT query string | DR-6, DR-17 (D-3)
+CH-24 | 6.2 Mermaid and ASCII | alt block with "X->>K body-parser error" (wrong lane), validate and not-found as sibling alternatives; K maps
+        only 3 codes; K->>E error(status, ...) | participant S (express.json) added; body-parser branch from S, then nested alt (body
+        parsed) for invalid input, unknown route (only that case reaches not-found) and handler error; mapping with the added codes;
+        alt headers not yet sent / headers already sent or mapping fails (log, next(err)); error(code, safe message, details,
+        requestId); E returns the body, K sends | DR-7, DR-13 (D-3, D-8)
+CH-25 | 6.3 Use (a) and Use (b) | "Only http/response (and its unit tests) change; no controller changes"; harness compares the SHAPE "at envelope
+        level" | Use (a): changes expected only in http/response, stated as an assumption (Not verified), call sites change if other
+        arguments are needed; Use (b): comparison rule (kind from folder, status from manifest, top-level key set and JSON types of
+        the envelope body versus the fixture, difference fails, malformed manifest or missing file or invalid JSON fails, empty
+        manifest SKIPPED with reason) | DR-6, DR-10 (D-6)
+CH-26 | 7 layout | scripts note "test (Jest ESM)"; .env.example "incl. API_PREFIX, BASE_URL"; eslint covers src/ and tests/; jest.config.js without
+        scope; server.js "bootstrap, listen, graceful shutdown"; config/index.js "frozen settings"; logger "index.js (pino instance...)";
+        validation/ajv.js "shared Ajv instance"; tests/ without server-start test | test script via node flag; .env.example lists the 6.0
+        variables plus BASE_URL; eslint ignores playwright/; jest.config.js roots/testMatch tests/ only; server.js start export plus
+        process entry (main-guard form Not verified, the plan records it); config/index.js readEnvironment and loadConfig; logger
+        createLogger({level, pretty, stream}); validation/ajv.js factory, no validate(); response.js createEnvelope({now}); unit tests with
+        explicit env, injected clock and stream; new integration server-start test; contract rule reference | DR-2, DR-4, DR-5, DR-6,
+        DR-8, DR-9, DR-12, DR-15, DR-19
+CH-27 | 8 ADR-2 | "Unknown errors become a 500"; consequence names crash/hang | client 4xx keep their status; unhandled rejection ends the
+        process in Node 22 (Not verified), server.js logs and exits non-zero | DR-7, DR-8
+CH-28 | 8 ADR-3 | "One shared Ajv instance"; "type coercion only for env config and query/params" | one factory, TWO instances; config/ uses the
+        factory only | DR-4
+CH-29 | 8 ADR-4 | three codes; "only http/response changes" | adds the three Recommendation codes (the user-confirmed three unchanged); changes in
+        http/response and its tests, call sites only if arguments change; factory interface and injectable clock | DR-6, DR-7, DR-19
+CH-30 | 8 ADR-6, ADR-7, ADR-8, ADR-9 | ADR-6 ".env read only in development and test", AC-5 "two NODE_ENV/variable sets"; ADR-7 consequences without
+        injection point; ADR-8 consequences without AC-1; ADR-9 "prints node --version so a wrong version is visible" | ADR-6: readEnvironment in
+        server.js only, loadConfig pure, explicit env objects, pre-config report; ADR-7: logged path without query, injected stream; ADR-8:
+        AC-1 evidenced by the server-start test, entry part checked manually; ADR-9: prints and FAILS if not 22 | DR-3, DR-5, DR-9, DR-14,
+        DR-17, DR-18, DR-19
+CH-31 | 9 traceability | FR-6/FR-7 components; NFR-5 "Covered"; NFR-7 "process-level unhandled rejection logging"; NFR-8; AC-1 "server.js; Jest
+        start check" "Covered"; AC-5; Q10 "Outside architecture; not checked in this pass; risk R-6" | components renamed to the amended ones; NFR-5
+        "Covered in design (DR-18)" with Q10 pointer; NFR-7 names server.js process-level handlers and points to open DR-11; NFR-8 and AC-5
+        updated; AC-1 "Covered in Jest for start(); process entry part checked manually"; Q10 row: not an architecture component, owner = plan task
+        before the first commit, action for the token owner, status NOT done; "Uncovered" sentence mentions Q10 | DR-1, DR-6, DR-8, DR-9, DR-18
+CH-32 | 10.1 Risks | R-3 "process-level unhandledRejection log"; R-6 "Not re-checked here"; R-9 flag in the npm test script | R-3: server.js logs
+        unhandledRejection and uncaughtException and exits non-zero, wrapper ownership points to open DR-11; R-6: owner, gate and status
+        "NOT done"; R-9: flag passed directly; new R-12: error mapping depends on body-parser error properties (Not verified) | DR-1, DR-7, DR-8,
+        DR-12
+CH-33 | 10.2 to 10.5 | no AS-7; Open list without DR-11, token owner, PNGs; 10.4 "Graceful shutdown timeout" listed as gap; approval "Decision:
+        Pending ... ADR-1 to ADR-9" | new AS-7 (D-7: local git-ignored .env within NFR-5, requirements file not edited); Open list adds the token owner
+        action, DR-11 and the PNG regeneration; shutdown timeout removed from the gaps (bounded by SHUTDOWN_TIMEOUT_MS); approval block refers to
+        the amended ADRs | DR-1, DR-11, DR-16, DR-18, D-8
+
+Pass 2b (2026-12-21, decision D-9, option (c)): two further changes, again to docs/EPMCDMETST-75773/architecture-output.text
+ONLY. The requirements file and the PNGs were not touched. No mandated technology changed. No owner was chosen.
+
+CH-34 | 10.1 R-3 (Mitigation sentence) | BEFORE: "Mitigation: mandatory async wrapper applied by the router registry, a test that an
+        async throw reaches the central handler, and server.js logging unhandledRejection and uncaughtException and then exiting
+        non-zero (DR-8). Who applies the wrapper (registry or each author) is not decided here: open review finding DR-11." |
+        AFTER: "Mitigation: a mandatory async wrapper (middleware/async-handler.js), a test that an async throw reaches the central
+        handler, and server.js logging unhandledRejection and uncaughtException and then exiting non-zero (DR-8). Who applies the
+        wrapper (the router registry or each route author) and where createApp({ extraRouters }) mounts relative to the /api/v1
+        prefix and not-found are NOT decided in this architecture. They are decided in the implementation plan (design-review
+        decision D-9, finding DR-11 DEFERRED); the planner must flag this as an open item and resolve it. The wrapper itself stays
+        mandatory on Express 4.x." | DR-11 (D-9). Effect: R-3 and ADR-2 no longer conflict (R-3 named the registry, ADR-2 names
+        no owner). ADR-2, the section 4 middleware and routes/ rows, the Mermaid and the ASCII diagrams were NOT changed: none
+        names an owner ("registered through async-handler.js" and "MANDATORY async handler wrapper" are owner-neutral; the
+        AsyncW node label "async-handler wrapper (mandatory on Express 4)" names none).
+CH-35 | Header "Design review" note, 9 NFR-7 row, 10.3 Open list, 10.5 Next step | status wording that would otherwise contradict D-9 after
+        CH-34 (no design change). BEFORE: header "DR-11 (async wrapper ownership) is NOT decided and is left as written."; NFR-7
+        "Wrapper ownership between router registry and each author: OPEN, review finding DR-11"; 10.3 "Open from the design review
+        (DR-11): who applies the mandatory async wrapper ... Needs the user's decision."; 10.5 "design review (Pass 2 done, DR-11
+        still open)". AFTER: header "DR-11 (async wrapper ownership and the extraRouters mount point) was decided on 2026-12-21
+        (D-9, "Leave it to the plan"): this architecture names no owner; the implementation plan decides (Pass 2b, R-3)."; NFR-7
+        "Wrapper owner (router registry or each author) and extraRouters mount point: decided in the implementation plan (D-9,
+        DR-11)"; 10.3 "Decided to be settled in the implementation plan (design review D-9, user answer "Leave it to the plan",
+        2026-12-21; DR-11 DEFERRED): ... the planner must flag it as an open item and resolve it."; 10.5 "(Pass 2 and Pass 2b done,
+        DR-11 DEFERRED to the plan)". | DR-11 (D-9). These four places go beyond R-3 and ADR-2; they were changed only because
+        each would otherwise state that the user's decision is still needed.
+
+NOT changed on purpose: the three user-confirmed error codes, the provisional envelope shape, all mandated technologies, every requirement, section 4
+app.js row, R-4 (it already said "prints node --version and fails if it is not 22"), ADR-2 (owner-neutral already, and the wrapper rule
+"every async handler and async middleware is registered through async-handler.js" stays), the section 4 middleware and routes/ rows, and both
+diagram sets in 3.1, 3.2, 6.1 and 6.2. (In Pass 2 the wrapper wording was left untouched on purpose because DR-11 was undecided; CH-10, CH-31,
+CH-32 and CH-33 above keep their "DR-11 open" wording as a historical record of Pass 2.)
+
+======================================================================================================
+9. LIMITATIONS AND NOT FOUND
+======================================================================================================
+No commands could be run; nothing below was executed.
+Not verified (how to verify at implementation time):
+  - Jest default test discovery picking up playwright/*.spec.ts and failing without a TS transform (DR-2): run Jest with
+    the default config in a folder with a .spec.ts file.
+  - Ajv: coerceTypes is an instance-level option; strict mode with coercion; ESM import form (DR-4): Ajv docs and a
+    5-line spike.
+  - Express 4.x does not forward rejected promises from async handlers; Node 22 unhandled rejection behaviour (DR-8,
+    DR-11): small spike with the installed Express version.
+  - Pass 2b (D-9): the owner of the async wrapper and the createApp({ extraRouters }) mount point are NOT designed; the
+    implementation plan decides. Not verified, to carry into the plan: whether wrapping at the router level works for all
+    Express 4 route forms (short spike), and which test proves the chosen rule (a probe router mounted through extraRouters
+    bypasses a registry-level wrapper unless it is wrapped the same way).
+  - body-parser error properties used for the mapping in DR-7: inspect the installed version.
+  - Jest ESM flag and NODE_OPTIONS behaviour on Windows (DR-12): run the npm test script on this workstation.
+  - pino-http URL serialization and redaction paths (DR-17, ADR-7): check with a captured log line.
+  - npm engines enforcement (DR-14), NodeJS plugin tool Node version and name, Jenkins plugins and agent: Not Found.
+  - Playwright TypeScript config under a root "type": "module" (R-10) and the Jenkinsfile itself cannot be exercised
+    now (Playwright gated, no Jenkins, not a git repository).
+  - DR-1 is a pattern match only; whether the matched value is a live token is not confirmed.
+  - No library versions were verified (the architecture says the same).
+  - Image addendum: the PNG was inspected visually (native size and zoomed crops). Edge routing where lines overlap (the
+    converging edges into logger/ and errors/, and the two long parallel lines at the bottom) was traced with moderate
+    confidence; solid versus dotted was judged from the render. The renderer, and whether the PNG was regenerated from the
+    final Mermaid, are Not verified (file time is 26 s older than the last architecture save; no content difference was
+    found). data-flow-main-request.png and data-flow-error-path.png were not re-checked in this addendum.
+Pass 2 additions (2026-12-21). Nothing was executed; the RESOLVED statuses mean "text amended as agreed", not "works":
+  - Jest roots/testMatch = tests/ (DR-2) and the node-flag test script on Windows (DR-12): Not verified; run npm test with a
+    playwright/*.spec.ts present, on this workstation and on the Jenkins agent.
+  - Ajv: two instances from one factory, coerceTypes per instance, ESM import form (DR-4): Not verified; Ajv docs and a
+    short spike.
+  - body-parser and http-errors properties used by the error mapping (DR-7, risk R-12): Not verified; integration test with
+    malformed JSON and an oversized body on the installed version.
+  - Node 22 behaviour on unhandled rejection, and the handler order for unhandledRejection and uncaughtException (DR-8):
+    Not verified; small spike.
+  - How server.js runs its entry part only when started as the program (main guard) and how connections are closed after
+    SHUTDOWN_TIMEOUT_MS (DR-9, DR-16): Not verified; the implementation plan records the chosen form.
+  - pino-http URL serialization for "pathname without query string" (DR-17): Not verified; captured log line.
+  - Default values in the config contract table (PORT 3000, HOST 127.0.0.1, LOG_LEVEL per environment, SHUTDOWN_TIMEOUT_MS
+    10000) are Recommendations written by this review to make the contract concrete; the deployment target is Not Found.
+  - The PNG files are not modified by this reviewer and are outdated against the amended Mermaid (3.1, 6.1, 6.2) until the
+    human regenerates them; the regenerated images were not checked.
+  - DR-1: the token was not re-checked or rotated in Pass 2. The earlier pattern count was a count, not a confirmation.
+  - Mermaid validity was checked by reading (quoted labels, no semicolons in node or message labels, no HTML); it was NOT
+    rendered. Render 3.1, 6.1 and 6.2 when regenerating the PNGs, and fix any syntax error there.
+  - Nothing outside docs/EPMCDMETST-75773/architecture-output.text and this file was modified; no commit.
+Not Found: Spring source, endpoint inventory, error format, Spring JSON samples, Jenkins tool name, Jira attachments and
+parent Epic (not fetched in this review).
+Note: the architecture header says the requirements were "re-read in full after the user's post-approval edit"; this
+review used the file as it stands (APPROVED, 2026-12-20) and did not compare it with an earlier version.
+
+======================================================================================================
+10. APPROVAL BLOCK
+======================================================================================================
+Status:    UNDER_REVIEW (never set to APPROVED by the reviewer)
+Reviewer:  design-review-agent (Pass 1 and image-check addendum: 26 findings. Pass 2 done 2026-12-21: D-1 to D-8 recorded
+           and applied. Pass 2b done 2026-12-21: D-9 recorded and applied. Now 24 RESOLVED, 2 DEFERRED (DR-1, DR-11),
+           0 OPEN, 0 ACCEPTED_RISK)
+Decision:  Pending the human. Requested from you: (1) have the token owner rotate the Jira token (DR-1, plan task before the
+           first commit); (2) regenerate the three PNGs from the amended Mermaid; (3) read the amended architecture and, if
+           satisfied, set its Status and this review to APPROVED yourself. D-9 needs no further answer: it hands the owner of
+           the async wrapper and the extraRouters mount point to the implementation plan.
+Next step: Implementation planning. Its first task is the Q10 token rotation (DR-1); it must also flag and resolve the DR-11
+           open item (who applies the async wrapper, router registry or each author, and where createApp({ extraRouters })
+           mounts relative to /api/v1 and not-found). Only the human sets APPROVED.
+Commit:    Not done (no commits by this agent; the folder is not a git repository).

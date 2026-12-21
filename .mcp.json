@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "mcp-atlassian": {
+      "command": "uvx",
+      "args": ["mcp-atlassian"],
+      "env": {
+        "JIRA_URL": "https://jiraeu.epam.com",
+        "JIRA_USERNAME": "ashishsingh_rawat@epam.com",
+        "JIRA_API_TOKEN": "hWqSpAQt5fXgnUaMo4ExHxRYy50R5TQk5MjxwI"
+      }
+    }
+  }
+}

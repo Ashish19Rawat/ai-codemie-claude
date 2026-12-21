@@ -1,0 +1,920 @@
+ARCHITECTURE - EPMCDMETST-75773: Migrate API from Spring to node
+
+Status:        UNDER_REVIEW  (Pass 2; OQ-1 to OQ-10 answered and resolved, see section 10.3. Deferred: running Playwright
+               and who starts the app for it, until you give permission. The response envelope is PROVISIONAL until the Spring JSON samples are supplied;
+               the design isolates it in one module.)
+Based on:      docs/EPMCDMETST-75773/requirement-analysis-agent-output.text (Status: APPROVED, last updated 2026-12-20,
+               re-read in full after the user's post-approval edit)
+Last updated:  2026-12-21 (design-review amendments, see below)
+Design review: docs/EPMCDMETST-75773/design-review-agent-output.text. Amended on 2026-12-21 (Pass 2) for the decisions
+               D-1 to D-8 the user made on 2026-12-20 and 2026-12-21 (findings DR-1 to DR-10, DR-12 to DR-26). Changed
+               places are marked "(DR-n)". DR-11 (async wrapper ownership and the extraRouters mount point) was decided on 2026-12-21 (D-9, "Leave it to the plan"): this architecture names no owner; the implementation plan decides (Pass 2b, R-3). The
+               three PNG diagrams are NOT regenerated yet: the Mermaid and ASCII text in sections 3.1, 3.2, 6.1 and 6.2
+               is now the source of truth, and the PNGs must be re-rendered by the human.
+Author:        architect-agent (design only; no application code written, nothing committed)
+Jira:          Not re-fetched in this pass (Jira MCP not used); the requirements file is the source of truth.
+Repository:    C:\ai-codemie-claude is empty of application code today (only .claude, docs, .mcp.json and the
+               capstone brief). No src/, no package.json. It is not a git repository (per requirements).
+
+Legend used in this document
+  Confirmed        fixed by a requirement or a user answer
+  Recommendation   proposed here, not fixed by any requirement; needs human approval
+  Not verified     version or fact not checked against a registry or documentation (no command could be run)
+  Not Found        not present in the requirements or repository
+  Needs Clarification  listed as an open question in section 10
+
+======================================================================================================
+2. CONTEXT AND CONSTRAINTS  (section 1 is the header above)
+======================================================================================================
+What is built
+  A scaffold (framework/skeleton) for the Node.js version of the Spring API: an Express.js application with
+  layered structure, configuration per environment, a routing mechanism, request/response handling, central error
+  handling, request validation (Ajv / JSON Schema), one consistent response structure, structured logging, Jest
+  unit tests, a Playwright (TypeScript) API test project and a Jenkins pipeline. No business endpoint is migrated.
+  It is the foundation for later endpoint migration. Bare Express: no security hardening middleware (OQ-9).
+
+Fixed constraints (Confirmed, taken from the requirements file; not re-decided here)
+  - Node.js 22; application code in JavaScript, in src/                       (FR-1, NFR-2, A-2)
+  - Express.js                                                                 (FR-1, user instruction)
+
+Decisions fixed by user answers of 2026-12-20 (Pass 2, verbatim in section 10.3; Confirmed)
+  - ES modules (package.json "type": "module"); Express pinned to 4.x; provisional envelope of ADR-4
+  - API base path /api/v1 for future business routes (configurable prefix, default /api/v1)
+  - Spring samples in fixtures/spring/; ONE root package.json for the app and Playwright
+  - Jenkins Node 22 via NodeJS plugin tool (name = placeholder); Playwright stage exists but is disabled
+    until the user gives permission; who starts the app is DEFERRED
+  - Ajv (JSON Schema) for validation; no security hardening (bare Express)
+  - Jest for unit tests                                                        (FR-11)
+  - Playwright with TypeScript, in a separate playwright/ folder               (FR-11, A-2)
+  - Jenkins for CI; declarative Jenkinsfile that installs, lints, runs Jest and Playwright; no deploy (FR-12, Q4)
+    (Pass 2: the Playwright stage exists but is disabled by default until the user gives permission)
+  - Structured JSON logging with pino, level per environment, secrets redacted (FR-10, NFR-3, A-6, Q8)
+  - Environments development, test, production via environment variables; local .env excluded from version
+    control                                                                    (FR-7, A-5, Q3)
+  - Optional minimal GET /health route to prove routing; no other endpoint     (FR-3, A-4, Q1)
+    (served at /api/v1/health, OQ-10 answer)
+  - Spring JSON samples kept in the project; supplied by the user; raw response and error bodies; used as the
+    reference for the response envelope; automated contract checks come with endpoint migration   (FR-9, A-3, Q2)
+  - No authentication or authorization                                         (A-7, Q9)
+  - Quality baseline: ESLint, deterministic Jest tests, layered folder structure; candidate NFR-5 to NFR-8 adopted
+    (Q7)
+  - Playwright scope: configuration plus one smoke test for the health route   (Q5)
+
+Design-review decisions (user, 2026-12-20 "approve by default" for D-1 to D-7, 2026-12-21 "Amend text, regenerate
+PNGs (Recommended)" for D-8; verbatim in the review file section 7). No fixed constraint above was changed:
+  - D-1 Q10 token rotation is owned by a plan task and an action of the token owner (section 9, R-6)
+  - D-2 start-up contract: loadConfig(env), pre-config stderr report, two Ajv instances from one factory (6.0, ADR-3, ADR-6)
+  - D-3 error mapping and envelope interface (section 4, 6.2, ADR-4)
+  - D-4 start() export, process-level handlers, bounded graceful shutdown (section 4, ADR-8)
+  - D-5 Jest scoped to tests/, node flag passed directly (section 5, 7)
+  - D-6 AC-8 harness comparison rule (6.3)
+  - D-7 git-ignored local .env is within NFR-5 (AS-7)
+  - D-8 diagram text amended (3.1, 3.2, 6.1, 6.2); PNGs to be regenerated by the human
+
+Scope boundary
+  In scope:  everything listed above.
+  Out of scope (Confirmed): migrating any Spring endpoint or business logic; authentication/authorization;
+    deployment stage in Jenkins; automated Spring contract checks per endpoint (they arrive with endpoint
+    migration).
+  Not Found: Spring source, endpoint inventory, Spring error format, Spring base path/context path, data stores,
+    deployment target, performance or volume expectations, Jenkins agent/Node provisioning details.
+
+======================================================================================================
+3. COMPONENT DIAGRAM
+======================================================================================================
+3.1 Mermaid source (plain text)
+
+```mermaid
+flowchart LR
+  subgraph EXT["Outside trust boundary"]
+    Client["API client / browser / probe"]
+    PW["Playwright API tests (TypeScript, not run until the user gives permission)"]
+    Jenkins["Jenkins pipeline"]
+    Maintainer["Maintainer / user"]
+  end
+
+  subgraph RTENV["Runtime environment (outside the process, not a repository artifact)"]
+    Env["process env, plus local .env (git-ignored, development and test only)"]
+  end
+
+  subgraph PROC["Node 22 process (trust boundary: all input below is untrusted until validated)"]
+    Server["server.js (start function, process entry, shutdown)"]
+    App["app.js: createApp(options)"]
+    subgraph MW["Middleware chain"]
+      ReqCtx["request-context + pino-http"]
+      Body["express.json (defaults, no hardening)"]
+      Validate["validate middleware (Ajv)"]
+      NotFound["not-found middleware"]
+      AsyncW["async-handler wrapper (mandatory on Express 4)"]
+      ErrH["central error handler"]
+    end
+    Routes["routes/ (registry: GET /api/v1/health, all routers under /api/v1)"]
+    Ctrl["controllers/ (health only)"]
+    Resp["http/response (envelope factory)"]
+    Errs["errors/ (AppError family, codes)"]
+    Val["validation/ (Ajv factory: coercing and strict instances, schemas)"]
+    Cfg["config/ (readEnvironment, loadConfig(env), Ajv schema validation)"]
+    Log["logger/ (pino, redaction, injectable stream)"]
+  end
+
+  subgraph REPO["Repository artifacts (not runtime)"]
+    Fix["fixtures/spring/ (JSON samples + manifest)"]
+    Jest["tests/ (Jest ESM: unit, integration, contract harness)"]
+    PWP["playwright/ (tsconfig, config, tests, deps in ROOT package.json)"]
+    Jfile["Jenkinsfile (declarative pipeline definition)"]
+  end
+
+  Client -->|"HTTP request (listen)"| Server
+  PW -.->|"HTTP, BASE_URL (gated, not run until permission)"| Server
+  Server -->|"start-up: creates"| App
+  Server -->|"start-up: readEnvironment, loadConfig"| Cfg
+  Server -->|"start-up: builds"| Log
+  Cfg -->|"reads"| Env
+  Cfg -->|"uses Ajv factory"| Val
+  App -->|"request path"| ReqCtx
+  ReqCtx --> Body --> Routes
+  Routes --> Validate --> Ctrl
+  Routes -->|"no route matched"| NotFound
+  Validate -->|"uses"| Val
+  Ctrl --> Resp
+  Validate -->|"throws"| Errs
+  Ctrl -->|"throws"| Errs
+  NotFound -->|"throws"| Errs
+  Errs --> ErrH
+  Body -->|"body-parser error (400, 413)"| ErrH
+  Ctrl -->|"unexpected error or async rejection"| AsyncW
+  AsyncW -->|"next(err)"| ErrH
+  ErrH --> Resp
+  Ctrl -->|"JSON response"| Client
+  ErrH -->|"JSON error response"| Client
+  ReqCtx --> Log
+  ErrH --> Log
+  Jest -->|"in-process"| App
+  Jest -->|"reads shapes (contract harness)"| Fix
+  Jenkins -->|"npm ci, lint, jest (junit)"| Jest
+  Jenkins -->|"runs"| Jfile
+  Jenkins -.->|"only if RUN_PLAYWRIGHT=true (default false)"| PWP
+  PWP -.-> PW
+  Maintainer -->|"supplies samples"| Fix
+```
+
+Reading note (DR-26): edges from server.js labelled "start-up" are build-time wiring. The request path is Client, server.js
+(listen), request-context + pino-http, express.json, routes/, validate, controllers/. The two edges to the Client are the
+response return path (DR-20). The tests/ to app.js edge is in-process and does not go through server.js. The PNG
+architecture-component-diagram.png was rendered from the PREVIOUS Mermaid and is outdated until the human regenerates it.
+
+3.2 ASCII version
+
+  +------------ OUTSIDE TRUST BOUNDARY ------------+     +--- RUNTIME ENVIRONMENT (outside the process) ---+
+  | API client / probe                             |     | process env                                    |
+  | Playwright API tests (TS)  [GATED: not run     |     | local .env (git-ignored, development/test only)|
+  |   until the user gives permission]             |     +------------------------------------------------+
+  +-------|----------------------:-----------------+     (read by config/ at start-up, 6.0 C1)
+          | HTTP (listen)         : HTTP, BASE_URL (dotted = gated, not run until permission)
+          v                       v
+  +=========================== NODE 22 PROCESS (all input is untrusted until validated) ================+
+  | START-UP (build time; the edges labelled "start-up" in 3.1)
+  |   server.js (start function, process entry, shutdown)
+  |      |-- creates ----------------------> app.js  createApp(options: config, logger, extra routers)
+  |      |-- readEnvironment, loadConfig --> config/ (Ajv schema validation) --reads--> RUNTIME ENVIRONMENT box
+  |      |                                      +-- uses the Ajv factory --> validation/ (coercing + strict Ajv, schemas)
+  |      +-- builds ----------------------> logger/ (pino + redaction, injectable stream, takes plain values)
+  |                                         (there is NO config/ -> logger/ edge: server.js passes level and pretty flag)
+  |
+  | REQUEST PATH
+  |   Client --HTTP (listen)--> request-context + pino-http (request id, ONE log line per request)
+  |        --> express.json (defaults, no hardening)
+  |        --> routes/ registry (GET /api/v1/health, future routers under /api/v1)
+  |              matched route    --> validate middleware (Ajv, uses validation/) --ok--> controllers/ (health only)
+  |              no route matched --> not-found middleware (see error path)
+  |        controllers/ --> http/response success(data, requestId) builds the body --> 200 JSON response to the Client
+  |
+  | ERROR PATH (every error ends in the ONE central error handler)
+  |   validate middleware  -- throws ValidationError (handler NOT run) -----------------------+
+  |   not-found middleware -- throws NotFoundError ------------------------------------------+
+  |   express.json         -- body-parser error (malformed JSON 400, too large 413) ----------+--> central error handler
+  |   controllers/         -- unexpected error or async rejection, forwarded as next(err)    |         |
+  |                           by the MANDATORY async-handler wrapper (Express 4) ------------+         v
+  |   central error handler: maps to {status, code, safe message, details}, logs (warn 4xx, error + stack 5xx), builds
+  |   the body with http/response error(code, message, details, requestId), sends the JSON error response to the Client.
+  |   If headers were already sent or the mapping itself fails: log, then next(err) to Express (nothing is written twice).
+  +==============================================================================================================+
+
+  REPOSITORY ARTIFACTS (not runtime; none is loaded by the running app):
+    fixtures/spring/ (samples + manifest)   tests/ (Jest ESM)   playwright/ (TS, deps in ROOT package.json)   Jenkinsfile
+    tests/ read the fixture shapes (contract harness) and run the app in-process via createApp(), not through server.js.
+  Actors outside the trust boundary that reach the repository artifacts (each arrow ends at its real target):
+    Maintainer / user --supplies samples--> fixtures/spring/
+    Jenkins --npm ci, lint, jest (junit)--> tests/
+    Jenkins --runs--> Jenkinsfile
+    Jenkins ..only if RUN_PLAYWRIGHT=true (default false)..> playwright/ ..> Playwright API tests ..> HTTP, BASE_URL (gated)
+
+======================================================================================================
+4. KEY COMPONENTS AND RESPONSIBILITIES
+======================================================================================================
+Component              | Responsibility                                  | Must not                                | Satisfies                  | Depends on
+-----------------------|-------------------------------------------------|-----------------------------------------|----------------------------|--------------------
+server.js              | (DR-9) Exports start(options): creates the app | Contain routes, business logic or       | FR-1, FR-7, AC-1, NFR-7    | config, logger, app
+                       | from the INJECTED config and logger, listens on | request handling; log secrets; register |                            |
+                       | the injected port (0 = ephemeral), returns a    | process-level handlers inside start()   |                            |
+                       | close function. Testable in-process (AC-1).     | (tests must not be affected)            |                            |
+                       | Process entry part (runs only when the file is  |                                         |                            |
+                       | the program): readEnvironment, loadConfig(env), |                                         |                            |
+                       | build the logger from plain config values, call |                                         |                            |
+                       | start. Handles SIGTERM/SIGINT with graceful     |                                         |                            |
+                       | shutdown bounded by SHUTDOWN_TIMEOUT_MS (DR-16);|                                         |                            |
+                       | logs unhandledRejection and uncaughtException,  |                                         |                            |
+                       | then exits non-zero (DR-8). Invalid config:     |                                         |                            |
+                       | writes ONE line to stderr naming keys only      |                                         |                            |
+                       | (6.0 C0, DR-3), exits non-zero                  |                                         |                            |
+app.js (createApp)     | Assemble the Express 4 app in fixed order       | Call listen(); read process.env         | FR-2, FR-3, FR-4, AC-1,    | config, logger,
+                       | (context, express.json with defaults, routes    | directly; hold global state; add        | AC-2                       | middleware, routes
+                       | incl. /api/v1 mount, not-found, error handler). | helmet/CORS (bare Express, OQ-9)        |                            |
+                       | Accepts options                                 |                                         |                            |
+                       | (config, logger, extra routers) so tests can    |                                         |                            |
+                       | inject probe routes                             |                                         |                            |
+config/                | (DR-5) Two functions. readEnvironment():       | Log full config; commit or ship secrets | FR-7, NFR-2, NFR-5, AC-5   | env, validation/ajv.js
+                       | takes process.env, adds the git-ignored .env    | in files (the git-ignored local .env is |                            | (factory only)
+                       | when NODE_ENV (default development) is         | the only file source, development/test, |                            |
+                       | development or test; used ONLY by server.js.    | NFR-5 reading confirmed by D-7); read   |                            |
+                       | loadConfig(env): PURE function of the env       | process.env or .env inside loadConfig;  |                            |
+                       | object it receives (defaults, Ajv schema        | be imported for mutable state           |                            |
+                       | validation with the coercing instance, frozen   |                                         |                            |
+                       | result incl. API_PREFIX). Used by server.js and |                                         |                            |
+                       | by tests, which pass env explicitly. Invalid:   |                                         |                            |
+                       | fail fast naming KEYS only (never values).      |                                         |                            |
+                       | Variable table: section 6.0                     |                                         |                            |
+logger/                | (DR-19, DR-22) createLogger({level, pretty,     | Print secrets; use console.* in src;    | FR-10, NFR-3, AC-9         | pino (receives plain
+                       | stream}): pino instance with JSON output,       | import config/ (it gets plain values    |                            | values from server.js)
+                       | redaction of sensitive paths, readable output   | from server.js). The one stderr line of |                            |
+                       | in development only. The destination stream is  | the pre-config report (6.0 C0) is owned |                            |
+                       | injectable so tests capture log lines without   | by server.js, not by logger/            |                            |
+                       | stdout capture                                  |                                         |                            |
+middleware/            | request-context + pino-http (request id on req | Contain business logic; format error    | FR-4, FR-6, FR-10, AC-3,   | logger, errors,
+                       | and in the response header, one structured log  | bodies itself (only the error handler   | AC-6, AC-9                 | response, validation
+                       | line per request; the logged path is the        | does); swallow errors; set security     |                            |
+                       | pathname WITHOUT the query string and query     | headers or CORS (OQ-9: none); log query |                            |
+                       | values are never logged, DR-17), validate() =   | strings                                 |                            |
+                       | the SOLE owner of the validate() contract       |                                         |                            |
+                       | (DR-15): check body/query/params with the       |                                         |                            |
+                       | schemas and Ajv instances from validation/; on  |                                         |                            |
+                       | failure throw ValidationError (400              |                                         |                            |
+                       | VALIDATION_ERROR), the handler is not executed; |                                         |                            |
+                       | MANDATORY async handler wrapper (Express 4      |                                         |                            |
+                       | does not forward async rejections), not-found   |                                         |                            |
+validation/            | (DR-4, DR-15) Ajv factory createAjv(options) in | Contain handler logic or the validate() | FR-6, FR-7, NFR-6, AC-6    | Ajv
+                       | validation/ajv.js that builds TWO instances: a  | middleware; coerce body values; coerce  |                            |
+                       | coercing one (env config, query, params) and a  | silently without reporting; import      |                            |
+                       | strict non-coercing one (request body);         | middleware/ or config/                  |                            |
+                       | compiled JSON Schemas; shared schema helpers.   |                                         |                            |
+                       | config/ uses the factory only                   |                                         |                            |
+routes/                | Router registry: one index that mounts feature  | Contain logic beyond wiring path ->     | FR-3, AC-3                 | controllers,
+                       | routers under the configurable prefix (default  | validators -> controller                |                            | middleware (validate)
+                       | /api/v1); health router (GET /api/v1/health,     |                                         |                            |
+                       | OQ-10 answer)                                   |                                         |                            |
+controllers/           | Handle a validated request, call (future)       | Format the envelope by hand; catch and  | FR-4, AC-3                 | response
+                       | services, build the body with the response     | hide errors; read process.env           |                            |
+                       | factory (success(data, requestId), DR-6) and    |                                         |                            |
+                       | send it with res. Scaffold has only the health  |                                         |                            |
+                       | controller                                      |                                         |                            |
+http/response          | (DR-6, DR-19) THE single place that builds      | Be bypassed by any handler; write to    | FR-8, AC-7                 | none
+(envelope factory)     | success and error BODIES. Pure functions: they  | res; read the request; leak stack       |                            |
+                       | never write to res. createEnvelope({now}) gives | traces or internals in production       |                            |
+                       | success(data, requestId) and error(code,        |                                         |                            |
+                       | message, details, requestId). The caller        |                                         |                            |
+                       | (controller or error handler) sets the HTTP     |                                         |                            |
+                       | status and sends the body. The clock now() is   |                                         |                            |
+                       | injectable (default: system time). Provisional  |                                         |                            |
+                       | shape until Spring samples arrive (section 9,   |                                         |                            |
+                       | ADR-4)                                          |                                         |                            |
+errors/                | AppError base class with httpStatus, code,      | Carry secrets; depend on Express        | FR-5, NFR-7, AC-4          | none
+                       | safe message, optional details; subclasses      |                                         |                            |
+                       | ValidationError, NotFoundError; error code list:|                                         |                            |
+                       | VALIDATION_ERROR 400, NOT_FOUND 404,            |                                         |                            |
+                       | INTERNAL_ERROR 500 (user-confirmed) plus, DR-7  |                                         |                            |
+                       | (Recommendation): MALFORMED_JSON 400,           |                                         |                            |
+                       | PAYLOAD_TOO_LARGE 413, CLIENT_ERROR (any other  |                                         |                            |
+                       | 4xx, status kept)                               |                                         |                            |
+middleware/error-handler | Only place that turns errors into responses.  | Return stack traces or raw messages of  | FR-5, FR-8, NFR-7, AC-4,   | errors, response,
+                       | Mapping (DR-7): AppError -> its status and code;| unknown errors; hide the error from the | AC-7, AC-9                 | logger
+                       | body-parser malformed JSON -> 400 MALFORMED_JSON| log; write a second response; echo      |                            |
+                       | too large -> 413 PAYLOAD_TOO_LARGE; any other   | input values                            |                            |
+                       | client error (4xx status) -> that status with   |                                         |                            |
+                       | CLIENT_ERROR and a generic safe message; every  |                                         |                            |
+                       | other error -> 500 INTERNAL_ERROR. Builds the   |                                         |                            |
+                       | body with http/response and sends it. If the    |                                         |                            |
+                       | headers are already sent, or the mapping or the |                                         |                            |
+                       | factory itself fails: log, then next(err) to    |                                         |                            |
+                       | Express (nothing is written twice). Logs 4xx as |                                         |                            |
+                       | warn, 5xx as error                              |                                         |                            |
+fixtures/spring/       | Hold user-supplied Spring response and error    | Be loaded by the running app; contain   | FR-9, AC-8                 | (data only)
+                       | bodies as JSON plus a manifest recording        | secrets or personal data; be invented   |                            |
+                       | method, path, status per file                   | by Claude                               |                            |
+tests/ (Jest, ESM)     | Unit tests per module; in-process app tests via | Use fixed sleeps; depend on an external | FR-11, NFR-8, AC-10, AC-1  | app, server (start),
+                       | supertest; start() test on an ephemeral port    | network or real env files (tests pass   |                            | fixtures
+                       | (AC-1, DR-9); fixture contract harness; tests   | env to loadConfig explicitly, DR-5);    |                            |
+                       | inject a log stream and a clock (DR-19)         | use __dirname/require; collect          |                            |
+                       |                                                 | playwright/ specs (DR-2)                |                            |
+playwright/            | TS folder with tsconfig.json, playwright.config | Import from src/; start business flows; | FR-11, AC-10               | running app via
+                       | .ts and tests ONLY (no own package.json);       | hold its own package.json; run in       |                            | BASE_URL; root
+                       | health smoke test (+ unknown-route check)       | Jenkins before user permission          |                            | package.json
+Jenkinsfile            | Declarative pipeline: NodeJS plugin tool        | Contain a deploy stage; contain secrets;| FR-12, NFR-4, AC-11        | NodeJS plugin tool
+                       | (placeholder name), print node --version and    | run Playwright by default; hardcode the |                            | (name = placeholder)
+                       | FAIL if the major is not 22 (DR-14), install,   | real tool name before the user supplies |                            |
+                       | lint, Jest (junit), Playwright stage DISABLED   | it                                      |                            |
+                       | by default (RUN_PLAYWRIGHT=false), publish      |                                         |                            |
+                       | reports                                         |                                         |                            |
+Project files (root)   | (DR-15) package.json (type module, engines,     | Hold secrets; add a second              | FR-1, FR-2, NFR-1, NFR-2,  | (configuration only)
+                       | scripts), .nvmrc, .gitignore, .env.example,     | package.json (OQ-6)                     | NFR-5, AC-2                |
+                       | eslint.config.js, jest.config.js (scope: tests/ |                                         |                            |
+                       | only, DR-2), README.md (layers, how to run, how |                                         |                            |
+                       | to add a route and Spring samples)              |                                         |                            |
+
+======================================================================================================
+5. TECHNOLOGY CHOICES
+======================================================================================================
+Versions: none were verified (no registry access in this pass). Every version below is "Not verified"; pin real
+versions at install time and record them in package.json / the lock file.
+
+Layer              | Choice                              | Version/constraint | Rationale                                   | Source               | Alternatives considered                  | Class
+-------------------|-------------------------------------|--------------------|---------------------------------------------|----------------------|------------------------------------------|---------------
+Runtime            | Node.js                             | 22 (major only)    | Required                                    | NFR-2, user answer   | none                                     | Confirmed
+App language       | JavaScript                          | n/a                | Required for src/                           | FR-1, user answer    | TypeScript (rejected by user)            | Confirmed
+Web framework      | Express.js, pinned to 4.x           | 4.x (exact: Not    | Required framework; major pinned by user    | FR-1, OQ-2 answer    | Express 5 (not chosen), Fastify, Koa     | Confirmed (framework and 4.x pin)
+                   |                                     | verified)          | (async wrapper mandatory, see ADR-2)        |                      | (not allowed)                            |
+Module system      | ES modules ("type": "module" in the | n/a                | User choice. Needs import/export, explicit  | OQ-1 answer          | CommonJS (not chosen)                    | Confirmed (ESM)
+                   | ROOT package.json)                  |                    | file extensions in relative imports, no     |                      |                                          |
+                   |                                     |                    | __dirname/__filename (use import.meta.url)  |                      |                                          |
+Jest ESM support   | Node flag --experimental-vm-modules | Not verified       | Jest runs native ESM only with this flag    | consequence of OQ-1  | babel transform to CommonJS (adds build  | Recommendation (mechanism Not verified)
+                   | passed to node DIRECTLY in the npm  |                    | plus a Jest config for ESM; flag and config | (Jest docs not       | tooling; not wanted)                     |
+                   | test script: node --experimental-vm-|                    | details must be checked at install time.    | checked); DR-2,      |                                          |
+                   | modules <path to the jest bin> (DR-12:|                   | A NODE_OPTIONS=... prefix is not portable to| DR-12                |                                          |
+                   | portable on Windows and Linux; exact |                   | the Windows shells of this workstation.     |                      |                                          |
+                   | path Not verified). Jest scope: roots/|                   | Under ESM the jest object is not a global:  |                      |                                          |
+                   | testMatch limited to tests/ ONLY, so |                   | import it from @jest/globals where needed  |                      |                                          |
+                   | playwright/*.spec.ts is never        |                   | (Not verified). Jest ESM config             |                      |                                          |
+                   | collected (DR-2)                    |                    |                                             |                      |                                          |
+Logging            | pino (+ pino-http for request logs) | Not verified       | Required tool; pino-http gives per-request  | FR-10, A-6, Q8       | winston, bunyan                          | pino Confirmed; pino-http Recommendation
+                   |                                     |                    | structured line and request id              |                      |                                          |
+Log pretty-print   | pino-pretty (devDependency only)    | Not verified       | Readable local logs; never in production    | none                 | plain JSON in all envs                   | Recommendation
+Config loading     | process.env + dotenv for .env in    | Not verified       | Matches the approved env-var mechanism;     | FR-7, A-5, Q3        | Node built-in --env-file (version support| Mechanism Confirmed; dotenv Recommendation
+                   | development/test; schema-validated  |                    | zero-config; production gets real env only  |                      | not verified), node-config, convict      |
+Config/request     | Ajv (JSON Schema)                   | Not verified       | One library validates env config and        | FR-6, FR-7, OQ-8     | Zod, Joi (not chosen)                    | Confirmed (Ajv chosen by user)
+validation         |                                     |                    | requests; JSON Schema can later also check  | answer               |                                          |
+                   |                                     |                    | the Spring fixtures                         |                      |                                          |
+Ajv options        | strict mode on (default), allErrors | Not verified       | strict catches schema typos; allErrors      | none                 | Ajv defaults only; ajv-formats added only| Recommendation
+                   | true. TWO instances from ONE factory|                    | reports all problems; env values and query  |                      | when a schema needs "format"             |
+                   | (validation/ajv.js, DR-4): a coercing|                   | strings arrive as strings so they need      |                      |                                          |
+                   | one (coerceTypes) for env config and|                    | coercion; body is NOT coerced (strict       |                      |                                          |
+                   | query/params, a strict non-coercing |                    | instance); unknown keys rejected per schema |                      |                                          |
+                   | one for the request body; ajv-formats|                   | (additionalProperties). coerceTypes is set  |                      |                                          |
+                   | only if "format" keywords are used  |                    | when an instance is created, so one instance|                      |                                          |
+                   |                                     |                    | cannot do both. All details: verify against |                      |                                          |
+                   |                                     |                    | Ajv docs                                    |                      |                                          |
+Security hardening | None (bare Express). No helmet, no  | n/a                | User choice. express.json used with its     | OQ-9 answer          | helmet, CORS (not chosen)                | Confirmed (none)
+                   | CORS, no custom security headers.   |                    | DEFAULTS (default body size limit applies;  |                      |                                          |
+                   | JSON body parser: express.json()    |                    | its value is Not verified); no explicit     |                      |                                          |
+                   | defaults, no explicit size limit    |                    | limit is added because "None" was chosen    |                      |                                          |
+Linting            | ESLint (flat config) for src/, tests/| Not verified      | Approved quality baseline; sourceType:      | Q7, OQ-1 answer      | Standard, Biome                          | ESLint Confirmed; config details Recommendation
+                   |                                     |                    | "module" (ESM); playwright/ TS linting is   |                      |                                          |
+                   |                                     |                    | not set up (no requirement); ESLint ignores |                      |                                          |
+                   |                                     |                    | playwright/ (DR-2)                          |                      |                                          |
+Formatting         | None added                          | n/a                | Not required; avoid extra tooling           | none                 | Prettier                                 | Recommendation
+Unit test runner   | Jest                                | Not verified       | Required                                    | FR-11                | none                                     | Confirmed
+In-process HTTP    | supertest (Jest)                    | Not verified       | Calls createApp() without opening a port;   | none                 | node fetch against a listening server    | Recommendation
+test client        |                                     |                    | deterministic, no port clashes              |                      |                                          |
+JUnit for Jenkins  | jest-junit (Jest), Playwright's     | Not verified       | Jenkins junit step can publish results      | FR-12, AC-11         | HTML-only reports                        | Recommendation
+                   | built-in junit reporter             |                    |                                             |                      |                                          |
+API test project   | Playwright Test (TypeScript), using | Not verified       | Required. The request fixture needs no      | FR-11, user answer   | supertest in TS (not requested)          | Confirmed (tool/language); request fixture Recommendation
+                   | the request fixture (no browser);   |                    | browser download on Jenkins. @playwright/test| OQ-6 answer         |                                          |
+                   | devDependencies of ROOT package.json|                    | and typescript are root devDependencies     |                      |                                          |
+CI                 | Jenkins declarative pipeline        | Plugins: Not Found | Required; scope per Q4                      | FR-12, Q4            | none                                     | Confirmed
+Node on Jenkins    | NodeJS plugin tool (tools block or  | Plugin: Not Found; | User choice. The tool NAME is a clearly     | OQ-7, OQ-7b answers  | Docker agent, preinstalled agent (not    | Confirmed (NodeJS plugin tool); tool name = placeholder (user fills in)
+                   | nodejs step); name placeholder      | tool name: Not     | marked placeholder (e.g. NODEJS_22_TOOL_    |                      | chosen)                                  |
+                   |                                     | Found              | NAME_PLACEHOLDER) until the user supplies it|                      |                                          |
+Response format    | JSON envelope, one factory          | n/a                | One place to change when samples arrive.    | FR-8, OQ-3 answer    | Raw bodies without envelope, other shape | Confirmed (provisional envelope of ADR-4 and codes 400 VALIDATION_ERROR, 404 NOT_FOUND, 500 INTERNAL_ERROR); final shape awaits samples
+                   |                                     |                    | Not a Spring contract                       |                      |                                          |
+API base path      | /api/v1 prefix for future business  | n/a                | Configurable (env API_PREFIX), default      | OQ-4 answer          | no prefix, /api (not chosen)             | Confirmed (/api/v1); env var name Recommendation
+                   | routes                              |                    | /api/v1; no business route exists yet       |                      |                                          |
+Spring samples     | fixtures/spring/ at repo root       | n/a                | Readable by both Jest and Playwright, never | FR-9, Q2, OQ-5 answer| tests/fixtures/spring, src/ location     | Confirmed (fixtures/spring/); manifest layout Recommendation
+                   |                                     |                    | shipped inside the app code path            |                      |                                          |
+Dependency layout  | ONE root package.json for app, Jest,| n/a                | User choice. playwright/ holds tsconfig.json| OQ-6 answer          | separate playwright/package.json,        | Confirmed
+                   | ESLint, Playwright and TypeScript   |                    | , playwright.config.ts and tests only.      |                      | workspaces (not chosen)                  |
+                   |                                     |                    | Separate npm scripts: app vs API tests      |                      |                                          |
+Node version pin   | .nvmrc and package.json "engines"   | 22                 | Makes NFR-2 checkable. npm may only WARN on | NFR-2, DR-14         | none                                     | Recommendation
+                   | (informative); the Jenkins check    |                    | an engines mismatch (Not verified, check npm|                      |                                          |
+                   | (node --version, fail if not 22)    |                    | docs), so the enforcing check is the        |                      |                                          |
+                   | enforces                            |                    | Jenkinsfile (ADR-9, R-4)                    |                      |                                          |
+
+======================================================================================================
+6. DATA FLOW
+======================================================================================================
+Notation: inputs = HTTP request; outputs = JSON envelope; validation points marked V; configuration/secrets
+entry marked C; logging points marked L.
+
+6.0 Startup (configuration and secrets enter here)
+  Order (DR-3, DR-5). This order is the contract; the logger cannot exist before the config is valid, so the
+  failure report in C0 does not use it.
+  C1  server.js (process entry part) calls config/ readEnvironment(): it reads process.env. NODE_ENV is read from
+      there first (absent = development) ONLY to decide whether the git-ignored .env is also loaded: in development
+      and test yes, in production only real environment variables are used. Reading the local .env under NFR-5 is
+      confirmed by the user's decision D-7 (it is the git-ignored environment mechanism of Q3). The .env is read ONLY
+      here, never inside loadConfig and never by tests.
+  C2  server.js passes that object to loadConfig(env). loadConfig is a PURE function: defaults, then validation
+      against a JSON Schema with the COERCING Ajv instance (V). Env values are strings, so config validation uses type
+      coercion (Ajv option, Recommendation, Not verified). NODE_ENV itself is validated here (enum). Invalid values:
+      loadConfig throws an error that carries key names only (never values). It returns a frozen object.
+  C0  (reached from C1 or C2 on failure) Pre-config report: no logger exists yet. server.js writes exactly ONE JSON
+      line to stderr (level, a fixed message, the list of invalid or missing KEY names, never values) with
+      process.stderr.write (not console.*), and exits non-zero. This is the only direct stderr write in src/.
+  C3  server.js builds the logger from PLAIN values of the valid config (level, pretty only in development, optional
+      stream); logger/ never imports config/. Secrets are never put in code or committed files; .env.example lists
+      variable names with no values.
+  C4  server.js calls start({ config, logger }), which creates the app and listens.
+  Tests never call readEnvironment(): they call loadConfig(env) with an explicit env object (two different objects
+  for AC-5) and never depend on a developer's .env (NFR-8).
+
+  Config contract (names only; defaults are Recommendations, final values are fixed in the implementation plan):
+  Variable             | Required | Default                                   | Rule
+  ---------------------|----------|-------------------------------------------|------------------------------------------
+  NODE_ENV             | no       | development                               | one of development, test, production
+  PORT                 | no       | 3000                                      | integer 0 to 65535 (0 = ephemeral, tests)
+  HOST                 | no       | 127.0.0.1 (deployment target Not Found)   | non-empty string
+  LOG_LEVEL            | no       | development debug, test silent, prod info | one of the pino level names or silent
+  API_PREFIX           | no       | /api/v1                                   | string that starts with "/"
+  SHUTDOWN_TIMEOUT_MS  | no       | 10000                                     | integer greater than 0 (DR-16)
+  No variable is required in this scaffold because no secret exists yet, so a clean checkout without a .env starts
+  (AC-1). A later secret is added as a REQUIRED variable with no default. For the Playwright project (when enabled)
+  BASE_URL is read by playwright.config.ts, not by the app config.
+
+6.1 Main request path (GET /api/v1/health, and the pattern every future route follows)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant C as Client
+  participant X as request-context + pino-http
+  participant S as express.json (defaults)
+  participant R as routes/
+  participant V as validate middleware (Ajv)
+  participant H as health controller
+  participant E as response (envelope)
+  participant L as pino logger
+
+  C->>X: "GET /api/v1/health"
+  X->>X: "assign request id, set it on req and as response header (L: request started context)"
+  X->>S: "next"
+  S->>R: "body parsed with express.json defaults (no security headers added)"
+  R->>V: "route matched (/api/v1/health per OQ-10, all routes under /api/v1)"
+  V->>V: "V: check params/query/body against JSON Schema (Ajv)"
+  V->>H: "valid input only"
+  H->>E: "success(data, requestId)"
+  E-->>H: "envelope body (pure function, nothing is written to the response)"
+  H-->>C: "200 JSON envelope (request id header was set by request-context)"
+  X->>L: "L: one structured line (method, path WITHOUT query string, status, duration, request id), redacted"
+```
+
+  ASCII:
+  Client --GET /api/v1/health--> request-context/pino-http (assign request id)
+         --> express.json (defaults; no security headers, no CORS)
+         --> routes/ (match; /api/v1/health per OQ-10, future routes under /api/v1)
+         --> validate middleware  (V: Ajv JSON Schema check; invalid -> error path 6.2)
+         --> health controller    (builds data {status})
+         --> response.success(data, requestId)  (returns the envelope BODY; never writes to res)
+         --> controller sends the 200 JSON to client (request id header was set by request-context)
+         --> pino-http writes ONE structured log line (L): method, path WITHOUT query string, status, duration,
+             request id; sensitive headers/fields redacted; query values are never logged (DR-17)
+  Health payload and its envelope are NOT a Spring contract; they only prove routing (A-4).
+
+6.2 Error path (handler error, validation failure, unknown route, malformed body, unexpected exception)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant C as Client
+  participant X as request-context + pino-http
+  participant S as express.json (defaults)
+  participant R as routes/
+  participant V as validate middleware (Ajv)
+  participant N as not-found middleware
+  participant K as central error handler
+  participant E as response (envelope)
+  participant L as pino logger
+
+  C->>X: "request"
+  X->>S: "next"
+  alt "malformed JSON or body too large"
+    S->>K: "body-parser error raised by express.json (malformed JSON or too large)"
+  else "body parsed"
+    S->>R: "continue"
+    alt "invalid input"
+      R->>V: "V: schema check fails"
+      V->>K: "throw ValidationError (handler NOT executed)"
+    else "unknown route"
+      R->>N: "no router matched"
+      N->>K: "throw NotFoundError"
+    else "handler or unexpected error"
+      R->>K: "sync throw, or async rejection forwarded by the MANDATORY async wrapper (Express 4)"
+    end
+  end
+  alt "headers not yet sent"
+    K->>K: "map: AppError keeps its status and code, malformed JSON 400 MALFORMED_JSON, too large 413 PAYLOAD_TOO_LARGE, other 4xx keep status with CLIENT_ERROR, everything else 500 INTERNAL_ERROR"
+    K->>L: "L: warn for 4xx, error with stack for 5xx (stack only in log)"
+    K->>E: "error(code, safe message, details, requestId)"
+    E-->>K: "error body (pure function)"
+    K-->>C: "JSON error envelope (no stack, no internals)"
+  else "headers already sent or the mapping fails"
+    K->>L: "L: log the error"
+    K->>K: "next(err) to Express default handling (nothing is written twice)"
+  end
+```
+
+  ASCII:
+  malformed JSON / too large -> express.json raises a body-parser error                  --+
+  invalid input        -> validate middleware (Ajv) throws ValidationError 400 (handler not run) --+
+  unknown route        -> not-found middleware throws NotFoundError 404                  --+
+  handler throws/async -> async wrapper (mandatory on Express 4) forwards to next(err)   --+--> central error handler
+                                                                                                    |
+                                                                                                    v
+              if headers NOT yet sent:
+                map to {status, code, safe message, details}:
+                  AppError -> its own status and code (400 VALIDATION_ERROR, 404 NOT_FOUND)
+                  malformed JSON -> 400 MALFORMED_JSON ; too large -> 413 PAYLOAD_TOO_LARGE
+                  any other 4xx -> that status with CLIENT_ERROR ; everything else -> 500 INTERNAL_ERROR
+                L: warn (4xx) / error + stack (5xx), stack ONLY in the log
+                response.error(code, message, details, requestId) -> body -> JSON error envelope to client
+              if headers were already sent, or the mapping / factory fails:
+                log, then next(err) to Express default handling (nothing is written twice)
+  Only unknown routes reach not-found; the other branches are separate causes, not alternatives after it.
+
+6.3 Spring fixtures and the later contract check (design only; no Spring contract is invented)
+  Supply:   the user places raw Spring success and error response bodies as .json files under
+            fixtures/spring/success/ and fixtures/spring/error/, and records method, path and HTTP status for each
+            file in fixtures/spring/manifest.json. Samples must be sanitized (no tokens, credentials, personal data).
+            Because Ajv is the validation library, JSON Schemas derived from the samples could later also validate
+            the fixtures themselves (Recommendation, out of this story; no schema is invented now).
+  Scaffold: Claude creates NO sample content. The repository gets only fixtures/spring/README.md (how to add
+            samples, sanitization rule) and an empty manifest.
+  Use (a) at scaffold time, to build the envelope: the envelope module (http/response) is adjusted once so the
+            top-level structure of its success and error bodies matches the structure seen in the samples. Only
+            http/response (and its unit tests) are expected to change. Assumption (DR-6, DR-10, Not verified): this
+            holds while the factory arguments (data, requestId, code, message, details) are enough for the Spring
+            shape. If the Spring shape needs other request data (for example the path), the factory arguments and
+            its two call sites (controllers and the error handler) change too.
+  Use (b) at scaffold time, as a check: tests/contract/ holds a harness. Comparison rule (DR-10, decision D-6):
+            - Kind: a fixture under fixtures/spring/success/ is a success sample, under fixtures/spring/error/ an
+              error sample. Method, path and status come from manifest.json.
+            - Comparison: the harness compares the top-level KEY SET and the JSON TYPE of each top-level value
+              (never the values) of the envelope output of the same kind (the factory's success or error body) with
+              the fixture. A difference FAILS the test; the fix is to adjust http/response (Use (a)).
+            - Malformed manifest.json, a manifest entry that points to a missing file, or a fixture that is not
+              valid JSON: the test FAILS.
+            - Empty manifest (no entries, the state while samples are Not Found): the tests are reported as SKIPPED
+              with a reason, not as passed, so the pipeline never claims a comparison that did not happen.
+            The rule invents no Spring contract: it only compares the structure of the samples the user supplies.
+  Use (c) with endpoint migration (out of this story): per-endpoint contract tests compare the data part of each
+            migrated endpoint against its fixture.
+
+======================================================================================================
+7. PROJECT / FOLDER LAYOUT (sketch only; names are Recommendations)
+======================================================================================================
+C:\ai-codemie-claude\
+  package.json              ONE root package.json for app, Jest, ESLint, Playwright, TypeScript (Confirmed, OQ-6)
+                            "type": "module" (Confirmed, OQ-1); "engines": node 22 (Confirmed: Node 22)
+                            Playwright and typescript are devDependencies. Separate scripts, names are
+                            Recommendations: start, lint, test (Jest ESM: node --experimental-vm-modules <path to
+                            the jest bin>, not a NODE_OPTIONS prefix, DR-12; path Not verified), test:api
+                            (Playwright, run only on request; "test" must NOT include Playwright)
+  .nvmrc                    22
+  .env.example              variable names only, no values (the variables of the 6.0 table, plus BASE_URL)
+  .gitignore                includes .env, node_modules, reports/, playwright-report/, test-results/  eslint.config.js          sourceType "module"; ESM syntax; covers src/ and tests/; ignores playwright/ (DR-2)
+  jest.config.js            ESM config (extension .js is ESM through "type": "module"; Jest ESM details Not
+                            verified); test environment node; roots/testMatch limited to tests/ ONLY so that
+                            playwright/*.spec.ts is never collected (DR-2); junit reporter option for CI
+  Jenkinsfile               declarative: NodeJS plugin tool (placeholder name), install, lint, Jest (junit),
+                            Playwright stage DISABLED by default (RUN_PLAYWRIGHT=false); no deploy
+  README.md                 how to run, layers, how to add a route under /api/v1, how to add Spring samples
+  src/                      JavaScript only, ES modules, relative imports WITH file extension   (Confirmed: src/)
+    server.js               start(options) export (testable) + process entry part: bootstrap, shutdown, process-level
+                            handlers (DR-8, DR-9, DR-16). How the entry part runs only when the file is the program
+                            (a main guard) is Not verified; the implementation plan records the form
+    app.js                  createApp(options)
+    config/                 index.js (readEnvironment(), loadConfig(env) returning a frozen object), schema.js (JSON
+                            Schema for env), environments.js
+    logger/                 index.js (createLogger({level, pretty, stream}): pino instance, redaction list)
+    routes/                 index.js (registry; mounts routers under config.apiPrefix), health.routes.js
+    controllers/            health.controller.js
+    middleware/             request-context.js, validate.js, async-handler.js (mandatory, Express 4),
+                            not-found.js, error-handler.js   (no security.js: bare Express)
+    validation/             ajv.js (createAjv factory: coercing and strict instances, DR-4), common.js (shared schema
+                            helpers); feature schemas are added with endpoints. No validate() here (DR-15)
+    errors/                 app-error.js, http-errors.js (ValidationError, NotFoundError), error-codes.js
+    http/                   response.js (the envelope factory: createEnvelope({now}), body builders only)
+  tests/                    Jest (JavaScript, ESM; no __dirname, use import.meta.url if a path is needed)
+    unit/                   mirrors src/ (config via loadConfig with explicit env objects, errors, response with an
+                            injected clock, validate, error-handler, logger redaction with an injected stream)
+    integration/            in-process via createApp + supertest (health, unknown route, malformed JSON,
+                            validation with an injected probe route); server-start test (AC-1, DR-9): start() with a
+                            config from loadConfig (PORT 0), one request to the health route on the ephemeral port,
+                            then close (awaited, no fixed sleep)
+    contract/               spring-fixtures.test.js (rule in 6.3: skips with reason while the manifest is empty), shape util
+  fixtures/
+    spring/                 README.md, manifest.json, success/, error/   (user-supplied JSON; none created by Claude)
+  playwright/               TypeScript folder, NO package.json of its own        (Confirmed: playwright/, OQ-6)
+    tsconfig.json, playwright.config.ts   (baseURL from env BASE_URL; webServer decision DEFERRED, OQ-7c)
+    tests/health.spec.ts    smoke test for GET /api/v1/health                             (Confirmed: Q5)
+    tests/errors.spec.ts    unknown-route returns the standard error envelope (Recommendation; small, no
+                            extra endpoint needed; see note below)
+  docs/EPMCDMETST-75773/    requirements, architecture, later phases
+
+Note on testing validation (AC-6): with no business endpoint there is no real route that takes input. The Jest
+integration tests use createApp({ extraRouters }) to mount a probe route that exists only in the tests, so
+validation and handler-not-executed are tested without shipping a fake endpoint. Playwright cannot cover AC-6
+against the live app in this story.
+
+======================================================================================================
+8. DECISIONS (ADR style; all PROPOSED)
+======================================================================================================
+ADR-1  Layered structure with an app factory                                              PROPOSED
+  Context:   AC-2 needs documented layers (routing, handling, config, errors); tests need an app without a port.
+  Options:   (a) single app.js file; (b) layered folders plus createApp(options) separate from server.js;
+             (c) feature-first folders from the start.
+  Choice:    (b). Feature-first (c) is deferred until real endpoints exist and the Spring module grouping is known.
+  Consequences: Easy in-process testing and clear layers; some folders hold one file until endpoints arrive.
+
+ADR-2  One central error handler fed by a typed error family                              PROPOSED
+  Context:   FR-5, AC-4, NFR-7. Express is pinned to 4.x (OQ-2 answer). Express 4 does NOT forward rejected
+             promises from async handlers to the error middleware (Express 5 does); this is stated from general
+             knowledge and is to be confirmed against the installed version (Not verified).
+  Options:   (a) try/catch per handler; (b) AppError subclasses plus a MANDATORY async wrapper plus one error
+             middleware; (c) rely on Express 5 behaviour (not available: pinned to 4.x).
+  Choice:    (b). Every async handler and async middleware is registered through async-handler.js; a unit test
+             and an integration test prove that a rejected promise reaches the central error handler. A lint rule
+             or code review item should flag unwrapped async handlers (Recommendation). Unknown errors become
+             a 500 INTERNAL_ERROR (client errors with a 4xx status keep that status, see the error-handler row
+             and 6.2, DR-7); the stack goes only to the log.
+  Consequences: Handlers throw instead of formatting errors; one place to change the error format. Forgetting the
+             wrapper leaves the request hanging or crashes the process on an unhandled rejection (R-3). In Node 22
+             an unhandled rejection ends the process by default (Not verified); server.js logs unhandledRejection
+             and uncaughtException and then exits non-zero (DR-8).
+
+ADR-3  Validation as middleware that runs before the handler                              PROPOSED
+  Context:   FR-6, AC-6, NFR-6.
+  Options:   (a) validate inside handlers; (b) validate(schema) middleware on the route; (c) schema from OpenAPI.
+  Choice:    (b) with Ajv and JSON Schema (OQ-8 answer: "Ajv (JSON Schema)"). One Ajv FACTORY
+             (validation/ajv.js, DR-4) that builds TWO instances, because coerceTypes is an option fixed when an
+             instance is created: a coercing instance for env config and query/params, and a strict non-coercing
+             instance for the request body. Schemas are compiled once at startup. The same library validates the
+             environment configuration (config/ uses the factory only). Recommendation (Not verified against Ajv
+             docs): strict mode on, allErrors true, additionalProperties:false in request schemas,
+             ajv-formats only if a schema needs "format". OpenAPI is Not Found for the Spring API, so (c) is not
+             available. Ajv version: Not verified; with ES modules, the Ajv import form must be checked at install.
+  Consequences: Handlers receive only validated input. Validation failures use ValidationError (400
+             VALIDATION_ERROR) and the standard error envelope, with Ajv errors mapped to safe details (no raw
+             input values echoed). JSON Schema can later also validate the Spring fixtures. NFR-6 is met through
+             this middleware.
+
+ADR-4  Single envelope factory, provisional shape                                         PROPOSED
+  Context:   FR-8 needs one structure that keeps the Spring response shape where samples exist; samples are Not
+             Found.
+  Options:   (a) wait for the samples before building anything; (b) provisional envelope in one module, adjusted
+             when samples arrive; (c) raw payloads on success and an error object only.
+  Choice:    (b), provisional shape. The user chose "Provisional envelope (Recommended)" (OQ-3) with codes 400
+             VALIDATION_ERROR, 404 NOT_FOUND, 500 INTERNAL_ERROR (these three are not changed). The codes
+             MALFORMED_JSON 400, PAYLOAD_TOO_LARGE 413 and CLIENT_ERROR (other 4xx) are additional
+             Recommendations (DR-7, decision D-3). The shape below is therefore Confirmed as the
+             provisional scaffold shape, but it is NOT a Spring contract:
+               success: { "success": true,  "data": <payload>, "meta": { "requestId": "...", "timestamp": "..." } }
+               error:   { "success": false, "error": { "code": "...", "message": "...", "details": [...] },
+                          "meta": { "requestId": "...", "timestamp": "..." } }
+             If the Spring samples show a different top-level structure, http/response (and its tests) change; its
+             call sites change only if the factory needs other arguments (6.3 Use (a)). The factory is a pure body
+             builder: success(data, requestId) and error(code, message, details, requestId), with an injectable
+             clock (DR-6, DR-19). The success flag, meta fields and the timestamp are proposals, not facts about
+             Spring.
+  Consequences: The scaffold is usable now; the shape is explicitly not final; AC-7 is met for consistency but
+             "matching Spring where supplied" stays open until samples exist (see section 9).
+
+ADR-5  Spring samples stored outside src/, with a manifest, used as shape reference     PROPOSED
+  Context:   FR-9, AC-8, Q2 default.
+  Options:   (a) fixtures/spring/ at repo root; (b) tests/fixtures/spring/; (c) inside src/.
+  Choice:    (a), confirmed by the user (OQ-5: "fixtures/spring/ (Recommended)"). Both Jest and Playwright can
+             read it, it is clearly not application code, and it is never loaded by the running app. Raw bodies
+             stay untouched; method, path and status live in manifest.json.
+  Consequences: Contract check compares shapes, not values, so sanitized or changed values do not break it.
+
+ADR-6  Config from environment variables, validated at startup, frozen                    PROPOSED
+  Context:   FR-7, AC-5, NFR-5, A-5.
+  Options:   (a) per-environment config files (config/production.json); (b) environment variables with
+             per-environment defaults in code and schema validation; (c) config server.
+  Choice:    (b). Matches the approved mechanism; no secrets in files. .env is read only in development and test,
+             and only by readEnvironment() called from server.js (DR-5, DR-18). loadConfig(env) is a pure function
+             of the env object it receives. The schema is a JSON Schema validated with Ajv (OQ-8, coercing
+             instance). API_PREFIX (default /api/v1) is one setting. Required versus default per variable: 6.0.
+             A failure before the logger exists is reported by server.js as one stderr line with key names only
+             (6.0 C0, DR-3).
+  Consequences: AC-5 is tested by calling loadConfig with two different explicit env objects (NODE_ENV and other
+             variables) and asserting different settings (for example log level and pretty-printing). Tests never
+             read a .env file.
+
+ADR-7  Logging with pino, request logging with pino-http, redaction list                 PROPOSED
+  Context:   FR-10, NFR-3, AC-9.
+  Options:   (a) pino only with a hand-written request middleware; (b) pino plus pino-http; (c) morgan plus pino.
+  Choice:    (b). Redact at least authorization, cookie and set-cookie headers and common secret field names
+             (password, token, secret, apiKey) in the log serializers. Bodies are not logged by default.
+             The logged request path is the pathname without the query string and query values are not logged
+             (DR-17; how pino-http serializes the URL is Not verified, so a custom request serializer may be needed).
+  Consequences: A unit test asserts redaction with a fake secret value written to an INJECTED destination stream
+             of createLogger (no stdout capture, DR-19); the list is extended when real endpoints add sensitive
+             fields.
+
+ADR-8  Test layering: Jest in-process; Playwright API tests written but gated                PROPOSED
+  Context:   FR-11, AC-10, NFR-8, Q5. User instruction (OQ-7c): "Create jenkins file and put general command but do
+             not run the playwright until persmission".
+  Options:   (a) Playwright only; (b) Jest in-process (supertest) plus a Playwright smoke project; (c) Playwright
+             starts the server itself through its webServer option.
+  Choice:    (b). Jest with supertest runs the app in-process (no port, no sleeps) and is the automated gate for now.
+             The Playwright project (config, health smoke test, unknown-route check) is created in playwright/ but is
+             NOT run until the user gives permission. It reads BASE_URL. Who starts the app for Playwright (the
+             Jenkinsfile with a bounded wait on the health route, or Playwright's webServer) is DEFERRED, not decided,
+             until Playwright is allowed to run.
+  Consequences: Until permission, end-to-end HTTP behaviour is covered only in-process (supertest). The Playwright
+             part of AC-10 and the Playwright checks of AC-3/AC-4 are designed but not exercised. AC-1 (DR-9) is
+             evidenced in Jest by the server-start test (start() on an ephemeral port, one health request, awaited
+             close). The process entry part of server.js (environment, signals, process-level handlers, exit codes)
+             is not run by Jest; it is checked manually with the start script until Playwright is allowed.
+
+ADR-9  Jenkins pipeline stages                                                            PROPOSED
+  Context:   FR-12, AC-11, Q4; OQ-7 answer "NodeJS plugin tool"; OQ-7b answer "Placeholder for now (Recommended)";
+             OQ-7c answer above ("general command").
+  Choice:    Declarative Jenkinsfile using the NodeJS plugin tool with a clearly marked PLACEHOLDER for the tool name
+             (the user fills in the real name). The tool must provide Node 22; the pipeline prints node --version and
+             FAILS (non-zero) if the major version is not 22 (DR-14, same behaviour as R-4). Stages (general commands): checkout, install (npm ci, lockfile based), lint,
+             Jest (junit report), Playwright, publish reports. The Playwright stage exists but is DISABLED by default
+             (boolean parameter RUN_PLAYWRIGHT, default false) and must not be enabled until the user gives
+             permission. No deploy stage.
+  Consequences: The pipeline satisfies "installs, tests and reports" for Jest now. Tool name and the Node version the
+             tool provides are Not Found. Coverage thresholds are not set (no requirement asks for one).
+
+======================================================================================================
+9. REQUIREMENT TRACEABILITY
+======================================================================================================
+ID     | Component(s) / artifact                                            | Coverage
+-------|--------------------------------------------------------------------|---------------------------------
+FR-1   | package.json (engines, type module, express 4.x), server.js, app.js| Covered
+FR-2   | folder layout (section 7), config/, README                         | Covered
+FR-3   | routes/ registry, health router, /api/v1 mount                     | Covered (health only, A-4; /api/v1/health)
+FR-4   | middleware chain, controllers/, http/response                      | Covered
+FR-5   | errors/, middleware/error-handler, not-found, async-handler        | Covered
+FR-6   | validation/ (Ajv factory, schemas), middleware/validate            | Covered (tested with a test-only probe route)
+FR-7   | config/ (readEnvironment, loadConfig, Ajv schema, defaults), .env.example | Covered
+FR-8   | http/response (single envelope factory), error handler             | PARTIAL: consistent structure covered;
+       |                                                                    | "same shape as Spring" blocked by missing samples
+FR-9   | fixtures/spring/ (README, manifest, folders), tests/contract/      | PARTIAL: storage and harness designed;
+       |                                                                    | samples Not Found (user to supply)
+FR-10  | logger/, pino-http in middleware                                   | Covered
+FR-11  | tests/ (Jest), playwright/ (TypeScript, root package.json)         | Covered in design; Playwright not run until permission
+FR-12  | Jenkinsfile (NodeJS plugin tool placeholder)                       | Covered in design; tool name and Node version Not Found
+NFR-1  | layered structure, README, ESLint                                  | Covered via Q7 proxies
+NFR-2  | .nvmrc, engines, Jenkins NodeJS tool (must provide Node 22)        | Covered in design; tool Node version Not verified
+NFR-3  | logger redaction, no body logging, redaction unit test             | Covered
+NFR-4  | Jenkinsfile                                                        | Covered in design (tool name placeholder)
+NFR-5  | config/ (env vars; git-ignored local .env confirmed by D-7),       | Covered in design (DR-18). The existing
+       | .env.example, .gitignore                                           | .mcp.json token is Q10, see the Q10 row
+NFR-6  | validation/ (Ajv); express.json defaults; no helmet/CORS (OQ-9)    | Covered (input validated); no extra hardening
+NFR-7  | central error handler, mandatory async wrapper, server.js process- | Covered (DR-7, DR-8). Wrapper owner (router
+       | level handlers (log unhandledRejection and uncaughtException,      | registry or each author) and extraRouters mount
+       | then exit non-zero)                                                | point: decided in the implementation plan (D-9, DR-11)
+NFR-8  | supertest in-process, no fixed sleeps, injected clock and log      | Covered (rule in test guidelines)
+       | stream, explicit env objects                                       |
+AC-1   | server.js start(); server-start test in Jest (ephemeral port,      | Covered in Jest for start(); process entry
+       | awaited close); process entry part checked manually                | part checked manually (DR-9)
+AC-2   | folder layout, README                                              | Covered
+AC-3   | GET /api/v1/health integration test (Jest); Playwright smoke (gated)      | Covered by Jest; Playwright part gated
+AC-4   | error-handler + not-found tests; Playwright unknown route (gated)  | Covered by Jest; Playwright part gated
+AC-5   | config unit tests: loadConfig(env) with two explicit env objects   | Covered
+AC-6   | validate middleware tests with probe route (Jest only)             | Covered (Jest only)
+AC-7   | single envelope factory + tests on success and error               | PARTIAL: Spring match pending samples
+AC-8   | tests/contract/ harness                                            | PARTIAL: harness only; runs (not skipped) once samples exist
+AC-9   | pino-http + redaction test                                         | Covered
+AC-10  | Jest suite; Playwright suite                                       | PARTIAL: Jest covered; Playwright written but not run until permission
+AC-11  | Jenkinsfile                                                        | PARTIAL: stages designed; Playwright stage disabled; tool name placeholder
+A-1..A-7 | reflected in sections 2 and 8                                    | Respected
+Q10    | .mcp.json token rotation (DR-1, decision D-1)                      | NOT an architecture component. Owner: a task of
+       |                                                                    | the implementation plan, "rotate the Jira token and
+       |                                                                    | replace the literal in .mcp.json with an environment
+       |                                                                    | variable reference", to be completed BEFORE the first
+       |                                                                    | commit. The ACTION is for the token owner, because
+       |                                                                    | only the owner can rotate it. Status: NOT done. Risk R-6
+
+Uncovered: none outright (Q10 is not an architecture item: it is owned by an implementation-plan task, see its row).
+Partially covered: FR-8 (Spring shape match) and FR-9/AC-8 (samples not supplied), AC-10/AC-11
+(Playwright gated by user permission; Jenkins tool name is a placeholder).
+
+======================================================================================================
+10. RISKS, ASSUMPTIONS, OPEN QUESTIONS, GAPS, APPROVAL
+======================================================================================================
+10.1 Risks
+  R-1  Provisional envelope differs from the Spring shape. Mitigation: single factory; samples requested early;
+       envelope marked provisional in code comments and README.
+  R-2  Samples may be supplied with real data or secrets. Mitigation: sanitization rule in fixtures README; reviewer
+       checks files before commit.
+  R-3  Express 4.x does not forward async rejections to the error handler by itself (stated from general knowledge;
+       Not verified here). A route that is not wrapped can leave a request hanging or raise an unhandled rejection.
+       Mitigation: a mandatory async wrapper (middleware/async-handler.js), a test that an async throw reaches the
+       central handler, and server.js logging unhandledRejection and uncaughtException and then exiting non-zero
+       (DR-8). Who applies the wrapper (the router registry or each route author) and where createApp({ extraRouters })
+       mounts relative to the /api/v1 prefix and not-found are NOT decided in this architecture. They are decided in
+       the implementation plan (design-review decision D-9, finding DR-11 DEFERRED); the planner must flag this as an
+       open item and resolve it. The wrapper itself stays mandatory on Express 4.x.
+  R-4  The Jenkins NodeJS plugin tool may not provide Node 22, and the tool name is a placeholder. Mitigation: the
+       user fills in the name; the pipeline prints node --version and fails if it is not 22.
+  R-5  With Playwright gated, the real HTTP process is not exercised end to end in the pipeline. Mitigation:
+       supertest in-process tests; enable Playwright when the user gives permission.
+  R-6  .mcp.json previously contained a hardcoded Jira token (requirements, Q10). The design review (DR-1) did a
+       read-only pattern count that matched one literal credential-like value (the value was not read), so the token
+       is assumed to be still present (Not verified: the token owner checks the file). Owner (decision D-1): an
+       implementation-plan task "rotate the token and replace the literal with an environment variable reference",
+       completed BEFORE the first commit. The ACTION (rotation) is for the token owner. Status: NOT done.
+  R-7  The folder is not a git repository, so .gitignore and the Jenkins checkout cannot be exercised until a
+       repository exists.
+  R-8  No business logic means the layering is validated only against the health route; folder structure may need
+       adjustment when the first real endpoint (and Spring module grouping) is known.
+  R-9  ES modules with Jest need Node's experimental VM modules flag and extra Jest config (Not verified). The flag is
+       passed to node directly in the test script because a NODE_OPTIONS prefix is not portable to Windows shells
+       (DR-12, Not verified: run the test script on Windows). Mitigation: verify at implementation time; if it does
+       not work, report it and ask the user (CommonJS or a transform is a user decision).
+  R-10 A single root package.json with "type": "module" may affect how Playwright loads its TypeScript config
+       (Not verified). Mitigation: verify at implementation time; keep tsconfig.json and playwright.config.ts inside
+       playwright/.
+  R-11 No security hardening (bare Express, OQ-9). Default Express behaviour applies (for example default headers).
+       The user accepted this; revisit when real endpoints are migrated.
+  R-12 (DR-7) The error mapping relies on properties of the errors raised by express.json (body-parser) and on an
+       error carrying a 4xx status (Not verified: names and values of the status and type properties of the
+       installed version). Mitigation: verify at implementation time with an integration test that sends malformed
+       JSON and an oversized body.
+
+10.2 Assumptions (new unless the requirements say otherwise)
+  AS-1 Health payload is not a Spring contract.                                      (Recommendation)
+  AS-2 Spring responses are JSON bodies; non-JSON responses are not handled.        (Recommendation; Spring
+       format is Not Found)
+  AS-3 The service is stateless and has no data store in this story.                 (follows from scaffold scope)
+  AS-4 Jest runs on the same Jenkins agent as the build.                             (Recommendation)
+  AS-5 GET /health is served at /api/v1/health, under the same prefix as business routes. (Confirmed, OQ-10)
+  AS-6 Environment variable values are strings, so config validation uses Ajv type coercion. (Recommendation)
+  AS-7 (DR-18, decision D-7) Reading a git-ignored local .env in development and test is within NFR-5 ("secrets from
+       environment variables, never from files"), as Q3 says. (Confirmed by the user on 2026-12-20; the requirements
+       file was not edited by the design review.)
+
+10.3 Questions
+Resolved on 2026-12-20 (answers are the verbatim source):
+  OQ-1  Module system:            "ES modules"
+  OQ-2  Express major version:    "Pin Express 4.x"
+  OQ-3  Response format:          "Provisional envelope (Recommended)"
+        (validation 400 VALIDATION_ERROR, unknown route 404 NOT_FOUND, unexpected 500 INTERNAL_ERROR - default
+        accepted with the answer)
+  OQ-4  API base path:            "/api/v1"
+  OQ-5  Spring samples location:  "fixtures/spring/ (Recommended)"
+  OQ-6  Playwright dependencies:  "One root package.json"
+  OQ-7  Jenkins Node 22:          "NodeJS plugin tool"
+  OQ-7b NodeJS tool name:         "Placeholder for now (Recommended)"
+  OQ-7c Who starts the app for Playwright / when Playwright runs:
+        "Create jenkins file and put general command but do not run the playwright until persmission"
+        (the Playwright stage exists but is disabled; who starts the app is deferred, see ADR-8)
+  OQ-8  Validation library:       "Ajv (JSON Schema)"
+  OQ-9  Security hardening:       "None (bare Express)"
+  OQ-10 Where GET /health lives:  "/api/v1/health"
+
+Open:
+  (no blocking questions)
+  Deferred (decided later, needs your permission): running Playwright; who starts the app for it.
+  Needed from you: the Spring JSON samples; the real NodeJS tool name for Jenkins.
+  Needed from the token owner (Q10, DR-1): rotate the Jira token and replace the literal in .mcp.json with an
+  environment variable reference before the first commit (plan task; NOT done).
+  Decided to be settled in the implementation plan (design review D-9, user answer "Leave it to the plan", 2026-12-21;
+  DR-11 DEFERRED): who applies the mandatory async wrapper (router registry or each author) and where
+  createApp({ extraRouters }) mounts relative to not-found and the /api/v1 prefix. This architecture does not decide
+  it; the planner must flag it as an open item and resolve it.
+  Needed from the human (design review D-8): regenerate the three PNG diagrams (component diagram, main request,
+  error path) from the amended Mermaid in 3.1, 6.1 and 6.2.
+
+10.4 Not Found / gaps (carried from requirements, plus new)
+  - Spring API source, endpoint inventory, error format, Spring context path, authentication, data stores,
+    deployment target, performance/volume expectations.
+  - Spring JSON samples (blocking FR-8 match and AC-8 execution).
+  - Jenkins server details: NodeJS tool name and the Node version it provides, plugins, agent labels, credentials
+    handling, reporting plugins.
+  - Library versions (including the exact Express 4.x release and Ajv): none verified.
+  - Jira not re-fetched; attachments and parent Epic not checked (as in the requirements).
+  - Health payload extras (uptime, version) and readiness vs liveness: not requested; only a minimal
+    liveness-style health route is designed. (The graceful shutdown timeout is no longer a gap: it is bounded by
+    SHUTDOWN_TIMEOUT_MS, default 10000, a Recommendation, DR-16.)
+
+10.5 Approval block
+  Status:      UNDER_REVIEW (never set to APPROVED by the architect)
+  Reviewer:    Not yet assigned (expected: User, Ashish Singh Rawat)
+  Decision:    Pending. Requested: your approval of ADR-1 to ADR-9, as amended by the design review on 2026-12-21
+               (changed places carry "(DR-n)"; list in design-review-agent-output.text section 8).
+  Next step:   After approval: design review (Pass 2 and Pass 2b done, DR-11 DEFERRED to the plan), then implementation planning. Settle the provisional envelope when the
+               Spring samples are supplied. Playwright runs only after your permission.
+  Commit:      Not done (no git repository; commits need explicit approval).

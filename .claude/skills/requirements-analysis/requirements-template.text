@@ -1,0 +1,57 @@
+REQUIREMENTS - {KEY}: {Title}
+
+Status:        NEEDS_CLARIFICATION
+Source:        {Jira {KEY} | Confluence page | Word document | user text}, fetched {YYYY-MM-DD}
+Last updated:  {YYYY-MM-DD}
+Ticket:        {type, status, priority, labels, reporter, assignee, created}
+
+1. OVERVIEW
+{2-4 sentences from the source only: what is built and why.}
+
+2. SCOPE
+In scope
+- ...
+Out of scope
+- ...
+
+3. FUNCTIONAL REQUIREMENTS
+ID    Requirement                              Source                  Priority
+FR-1  ...                                      Jira description        Must / Should / Could / Not Found
+
+4. NON-FUNCTIONAL REQUIREMENTS
+ID     Category   Requirement                  Source
+NFR-1  ...        ...                          ...
+
+Candidates from project rules (not in the story; apply only if confirmed):
+NFR-n  ...
+
+5. ASSUMPTIONS
+ID   Assumption                                Status (Unconfirmed | Confirmed)
+A-1  ...                                       Unconfirmed
+
+6. DEPENDENCIES AND CONSTRAINTS
+- ...
+
+7. ACCEPTANCE CRITERIA
+ID    Covers      Given / When / Then
+AC-1  FR-1        Given ... When ... Then ...
+
+8. USER ANSWERS (verbatim source, {YYYY-MM-DD})
+- "..."
+
+9. QUESTIONS
+Open (proposed defaults are assumptions, not decisions)
+Q1  {question}
+    Why it matters: ...
+    Default: ...
+    Options: (1) ... (2) ... (3) ...
+Resolved
+Qn  {question} -> "{verbatim answer}"
+
+10. NOT FOUND / GAPS
+- ...
+
+11. APPROVAL
+Reviewer: {name}
+Decision: pending (only the human sets APPROVED)
+Commit:   not done
