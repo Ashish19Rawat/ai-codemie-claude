@@ -1,0 +1,393 @@
+PULL REQUEST PREPARATION - EPMCDMETST-75773: Migrate API from Spring to node (scaffold only; no business endpoint)
+
+======================================================================================================
+1. HEADER
+======================================================================================================
+Key:                 EPMCDMETST-75773
+Status:              UNDER_REVIEW (prepared; BLOCKED for commit and push by T-1, see section 2). Only the human sets APPROVED.
+Date:                2026-12-21
+Branch:              feature/EPMCDMETST-75773 (name confirmed by the user, answer "feature/EPMCDMETST-75773 (Recommended)";
+                     created by the caller from main at commit 228cf22, uncommitted changes carried over; matches ^feature/[A-Z][A-Z0-9]+-\d+$)
+Base branch:         main
+Remote:              origin https://github.com/Ashish19Rawat/ai-codemie-claude.git (GitHub)
+Verification result: PARTIAL (test-results/verification-summary.json, field overallResult)
+Gate results:        pass-rate 100.0 percent -> auto-approved (>= 90) ; verification PARTIAL (stated honestly below) ;
+                     upstream documents APPROVED ; secrets scan clean ; unexpected files none ; T-1 token rotation NOT CONFIRMED (BLOCKER)
+State changes made by this agent in this run: NONE. No add, commit, push, branch change or pull request. Read-only git only.
+                     The only repository file written is this one.
+
+======================================================================================================
+2. GATE RESULTS (real, from this run)
+======================================================================================================
+2.1 Branch check (read-only)
+  git branch --show-current      feature/EPMCDMETST-75773
+  git branch -a                  * feature/EPMCDMETST-75773, main, remotes/origin/main (the feature branch is NOT on the remote)
+  git remote -v                  origin https://github.com/Ashish19Rawat/ai-codemie-claude.git (fetch and push)
+  git log --oneline              228cf22 first commit (the only commit; also on origin/main per the plan 2.2 note)
+  git status --short             9 tracked changes (6 modified, 3 deleted) + 22 untracked files (before this output file existed)
+                                 = 31 changed paths; with this output file 32 (see section 6 for the list)
+
+2.2 Test pass-rate gate (computed from test-results/verification-summary.json, parsed with node: valid JSON)
+  totals.testsPassed = 12, totals.testsFailed = 0, totals.testsSkipped = 0 (skipped are not in the formula)
+  passRate = 12 / (12 + 0) * 100 = 100.0 percent
+  RESULT: >= 90 -> AUTO-APPROVED (>= 90%). No user approval for the test results was asked.
+  What the 12 are: 12 test executions of 4 distinct dummy tests (Jest 2 tests x 3 runs, Playwright 2 tests x 3 runs).
+  The gate covers the pass rate only; it does not say the ticket is verified (see 2.3).
+
+2.3 Verification result
+  overallResult = PARTIAL. It is NOT presented as passing. Why (from the verification report and the JSON):
+  - 4 dummy tests prove the runners work, not any requirement. Acceptance criteria: 0 covered, AC-10 PARTIAL (tooling only),
+    AC-1 and AC-8 GATED, AC-2 to AC-7, AC-9, AC-11 NOT COVERED (src/ does not exist; waves 1 to 11 of the plan not started).
+  - checksRun 11, passed 10, failed 1 (npm audit on the full tree, exit 1, 18 moderate findings, report only), notRun 7, gated 3.
+  - DECISION POINT FOR THE HUMAN (counting rule in the verification report section 2): the full-tree npm audit is counted as 1
+    failed check but treated as a report-only dependency finding (V-5), so the result stays PARTIAL. If the human treats the audit as a
+    gate that must pass, the overall result becomes NOT_VERIFIED, and per the pull-request-agent rules this run would have to stop.
+    This PR is prepared on the verification report's stated basis (PARTIAL). Please confirm that basis (approval item 2 in section 9).
+  - The run was on Node 24.21.0 / Windows only; Node 22 and Linux are Not verified.
+
+2.4 Upstream documents (Status lines read from the files)
+  requirement-analysis-agent-output.text   APPROVED (2026-12-20)
+  architecture-output.text                 APPROVED (user, 2026-12-21, "Approve both")
+  design-review-agent-output.text          APPROVED (user, 2026-12-21, "Approve both")
+  impl-plan-output.text                    APPROVED (user, 2026-12-21, "Defaults and the plan")
+  implementation-agent-output.text         IN_PROGRESS (wave 0 done except T-1 BLOCKED and T-45 human; waves 1 to 11 not started)
+  verification-agent-output.text           COMPLETED for its run scope; overall result PARTIAL; NOT APPROVED (only the human sets APPROVED)
+  No difference from what the caller reported.
+
+2.5 Secrets check (read-only; values never printed; .mcp.json was NOT opened or read)
+  - Pattern scan (known token prefixes, private key headers, name=value pairs for api key/token/secret/password/bearer/authorization
+    with a 12+ character value) over every modified and untracked file that would be committed: 1 hit, in
+    docs/EPMCDMETST-75773/implementation-agent-output.text line 237. It is a false positive: the text quotes the made-up spike
+    test string "FAKE-SECRET-VALUE-123" (a fake value used to prove the logger does not leak a query string). Not a credential.
+  - test-results/verification-summary.json was read in full: no secret; it holds versions, counts, command names and relative paths.
+  - .env.example: previous verification run found 0 lines with a value (names only); package-lock.json: only registry.npmjs.org
+    URLs, no credentials (verification report section 5).
+  - .claude/settings.local.json diff (8 added lines, read only): adds a "permissions.allow" list with four Bash patterns
+    (git status, cd /tmp, removal of the /tmp/spike-* scratch folders, ls of them). No token or key in the diff. It is machine-local
+    configuration, not made by an agent as far as the record shows (implementation file O-1: unexpected change, "likely the harness or
+    you during the session"). THE USER MUST REVIEW IT before it is committed (see sections 4 and 6; the commit plan EXCLUDES it by default).
+  - .mcp.json: tracked (git ls-files shows it) and has NO change in git status. It is not in the commit plan. It was not opened.
+    The Jira token is in the already pushed commit 228cf22 (caller's fact). Revocation (T-1) is what matters, not removal from history.
+  RESULT: no secret found in the files to be committed.
+
+2.6 T-1 (rotation of the Jira token in .mcp.json; owner action)
+  STATUS: NOT CONFIRMED by the user. BLOCKER for the commit and push approval steps. Per the agent rules and the plan (T-44),
+  nothing is staged, committed or pushed until the token owner confirms the rotation in chat. This run therefore stopped after
+  preparation. Needs Clarification: who rotates and when (plan DEC-2).
+
+2.7 Unexpected files
+  - node_modules/                 present on disk, git-ignored (.gitignore line 2), not in the commit plan. OK
+  - .env                          not present as a file in git status; git-ignored (.gitignore line 1). OK
+  - build output                  none (no src/, no build step yet). OK
+  - test-results/                 git-ignored (.gitignore line 5). 21 files exist there; ONLY test-results/verification-summary.json goes
+                                  into the commit, staged by exact path with "git add -f". The other 20 files (jest and playwright logs and
+                                  JSON, audit and typecheck logs, .last-run.json) must NOT be staged.
+  - package-lock.json             untracked, not ignored; fine to commit (verification finding V-7; plan T-8 wants it committed).
+  - CRLF warning                  git warns that LF will become CRLF in six tracked files on the next git touch (autocrlf). Informational; it
+                                  can make the diff of those files look larger than the content change. No action needed.
+  RESULT: no unexpected file in the plan.
+
+======================================================================================================
+3. PULL REQUEST TITLE
+======================================================================================================
+EPMCDMETST-75773: Node scaffold, test tooling and SDLC agent setup   (66 characters)
+
+======================================================================================================
+4. PULL REQUEST DESCRIPTION  (copy everything between the two lines of equals signs)
+======================================================================================================
+## Summary
+This PR starts the migration of the Spring API to Node.js (ticket EPMCDMETST-75773, scaffold only, no business endpoint). It adds the
+Node 22 / ESM project root, the Jest and Playwright test tooling with four dummy tests, the empty Spring fixtures folder, and the
+approved SDLC documents (requirements, architecture, design review, implementation plan, implementation and verification
+reports). It also carries the agentic SDLC tooling used to produce them (agents, verification skill, hooks, CLAUDE.md update). No
+application code (src/) exists yet: plan waves 1 to 11 are not started. Verification result: PARTIAL (not VERIFIED).
+
+## Changes Made
+Feature files (the Node scaffold, plan tasks T-6, T-7 and the user-requested dummy tests)
+- package.json (new): name api-node-migration 0.1.0, private, "type": "module", engines node 22.x, scripts "test" (Jest with
+  --experimental-vm-modules) and "test:api" (Playwright), devDependencies pinned to the user-approved versions
+  (@playwright/test 1.66.1, @types/node 22.20.8, jest 30.5.2, typescript 7.1.2), Jest config scoped to tests/.
+- package-lock.json (new): lockfile from npm install (lockfileVersion 3, registry.npmjs.org only) for reproducible "npm ci" (plan T-8).
+- .nvmrc (new): "22" (required Node major).
+- .gitignore (new): .env, node_modules/, reports/, playwright-report/, test-results/ (note: .mcp.json is deliberately not ignored, per plan).
+- .env.example (new): 7 variable names, no values (NODE_ENV, PORT, HOST, LOG_LEVEL, API_PREFIX, SHUTDOWN_TIMEOUT_MS, BASE_URL).
+- fixtures/spring/README.md, fixtures/spring/manifest.json (entries = []), fixtures/spring/success/.gitkeep,
+  fixtures/spring/error/.gitkeep (new): empty skeleton for the Spring contract samples; no sample content (Spring samples Not Found).
+- tests/unit/dummy.test.js (new): 2 temporary Jest tests, to be deleted when real tests exist.
+- playwright/playwright.config.ts, playwright/tests/dummy.spec.ts (new): minimal Playwright config (list reporter, baseURL from
+  BASE_URL, no webServer) and 2 temporary API-context tests, no app and no browser needed.
+
+Result evidence (one file from a git-ignored folder, force-added by exact path)
+- test-results/verification-summary.json (new, "git add -f"): JSON summary of the verification run (counts, commands, findings).
+  No other file from test-results/ is committed.
+
+Documentation (docs/EPMCDMETST-75773/)
+- impl-plan-output.text (new): approved implementation plan (waves 0 to 11, tasks T-1 to T-45, decisions DEC-1 to DEC-7).
+- implementation-agent-output.text (new): wave 0 progress, spike results NV-1 to NV-14, approvals A-1 to A-6, the dummy-test addition.
+- verification-agent-output.text (new): verification report, overall result PARTIAL, findings V-1 to V-8.
+- pull-request-agent-output.text (new): this file (PR title, description, changelog, commit plan).
+- architecture-output.text (modified, 8 lines): Status changed UNDER_REVIEW -> APPROVED with the user's approval note (status and
+  approval block only; the design itself is unchanged by this PR).
+- design-review-agent-output.text (modified, 4 lines): Status changed UNDER_REVIEW -> APPROVED with the approval note (status lines only).
+  Already tracked and unchanged: requirement-analysis-agent-output.text and the three PNG diagrams (T-45 asks to regenerate the PNGs).
+
+NOT PART OF THE FEATURE - tooling and process files (reviewer: please check these separately)
+- CLAUDE.md (modified, +4/-3): SDLC table now lists phases 4 to 8 (implementation-planning-agent, impl-plan-output.text path,
+  implementation-agent, verification-agent and skill, pull-request-agent and the branch rule feature/{KEY}). Project rules file: review it.
+- .claude/agents/implementation-agent.md, .claude/agents/verification-agent.md, .claude/agents/pull-request-agent.md (new): agent
+  definitions for phases 5, 7 and 8.
+- .claude/agents/implementation-planning-agent.md (modified): output file name changed from implementation-planning-agent-output.text
+  to impl-plan-output.text (matches the plan file actually used).
+- .claude/skills/verification/SKILL.md (new): the verification skill.
+- .claude/hooks/check-command.js, format-on-edit.js, verify-on-stop.js (DELETED) and .claude/hooks/check-command.cjs,
+  format-on-edit.cjs, verify-on-stop.cjs (new): the hooks were renamed from .js to .cjs because package.json "type": "module" made the
+  CommonJS hook files fail with "require is not defined in ES module scope". The file contents were not reviewed in this PR run; see
+  Known Limitations (the Stop hook outcome is Not verified).
+- .claude/settings.json (modified, 3 lines): the three hook commands now point to the .cjs files.
+- .claude/settings.local.json (modified, +8): NOT made by an agent as far as the record shows. Adds a permissions.allow list (git status,
+  cd /tmp, rm of /tmp/spike-* scratch folders, ls of them). It is machine-local; it is EXCLUDED from the proposed commit plan unless the
+  user reviews it and decides to include it.
+
+## Test Evidence
+Source: test-results/verification-summary.json (the only results file committed) and docs/EPMCDMETST-75773/verification-agent-output.text.
+Environment: Node v24.21.0, npm 11.19.0, Windows 11 Enterprise 10.0.26300 (Git Bash). Required Node is 22.x: Node 22 is NOT verified.
+  npm test -- --json --outputFile=<tmp>/jest-run-<n>.json            runs 1-3: exit 0, 2 passed / 0 failed each (Tests 2 passed; Time 0.191, 0.191, 0.227 s)
+  npm run test:api -- --reporter=list,json                           runs 1-3: exit 0, "2 passed" each (377, 394, 380 ms); expected 2, unexpected 0, flaky 0
+  npm test -- --listTests                                            exit 0; lists only tests/unit/dummy.test.js (Playwright spec not collected)
+  npx tsc --noEmit (ad hoc flags, playwright config and spec)        exit 0, no output
+  npx tsc --noEmit -p playwright/tsconfig.json                       exit 1, TS5058: file does not exist (counted NOT_RUN, finding V-1)
+  npm audit                                                          exit 1: 18 moderate vulnerabilities (dev tree, minimatch via jest); report only; "audit fix" NOT run
+  npm audit --omit=dev                                               exit 0: found 0 vulnerabilities
+  npm ls (presence check of pinned dev dependencies)                 exit 0: @playwright/test 1.66.1, @types/node 22.20.8, jest 30.5.2, typescript 7.1.2
+Totals (JSON "totals"): testsPassed 12, testsFailed 0, testsSkipped 0 (12 executions of 4 distinct dummy tests); checksRun 11,
+  passed 10, failed 1 (the npm audit, report only), notRun 7, gated 3.
+Pass rate: 12 / (12 + 0) = 100.0 percent. Gate: auto-approved (>= 90%).
+Overall verification result: PARTIAL (not VERIFIED). The tests are dummy tests; they prove the runners work, not any requirement.
+Acceptance criteria: none covered. AC-10 PARTIAL (runners work), AC-1 and AC-8 GATED, AC-2 to AC-7, AC-9, AC-11 NOT COVERED.
+Did NOT run: lint (no script, no ESLint, no src/), coverage, tests of src/ (src/ does not exist), Node 22 or Linux, the document content
+check, the Jenkins Playwright stage (gated, no Jenkinsfile), Playwright against a real app (gated, no app, permission not given).
+Permission: the user allowed a LOCAL run of the dummy Playwright tests on 2026-12-21 ("Both local dummy and playwright test as well").
+Files referenced: test-results/verification-summary.json (committed); docs/EPMCDMETST-75773/verification-agent-output.text (committed).
+
+## Known Limitations
+- Verification is PARTIAL: only 4 dummy tests exist; no acceptance criterion is verified. No src/ yet (plan waves 1 to 11 not started).
+- Node 24.21.0 on Windows only; Node 22 and Linux are Not verified (npm warns EBADENGINE; accepted by the user, A-6).
+- npm audit: 18 moderate vulnerabilities in the dev tree (minimatch via jest), 0 in production dependencies; "npm audit fix" was not run
+  (it would be a breaking change). Human decision pending (V-5). If audit is treated as a gate, the overall result is NOT_VERIFIED.
+- playwright/tsconfig.json is missing and the Playwright config has no junit reporter (V-1, plan T-36). Jest config is the "jest" key in
+  package.json, not jest.config.js (V-2). The dummy Jest test uses injected globals, not @jest/globals imports (V-3).
+- Transitive deprecation warnings (glob) and an install script not covered by allowScripts (@parcel/watcher) (V-6).
+- GATED: Jenkins Playwright stage and pipeline (no Jenkinsfile; Jenkins NodeJS tool name Not Found), real-app Playwright tests (no app; no
+  permission), Spring contract check (Spring samples Not Found; user must supply sanitized samples, T-35).
+- T-1: rotation of the Jira token in .mcp.json is NOT confirmed. The token is in the already pushed commit 228cf22. This PR does not
+  change .mcp.json. Revocation by the token owner is required.
+- T-45: the three PNG diagrams are still to be regenerated by the human.
+- The renamed .cjs hooks: only "no error was shown" was observed; the Stop hook outcome is Not verified.
+- .claude/settings.local.json change is not made by an agent and needs the user's review.
+- Unit test results are not a real coverage figure: no coverage run.
+
+## Reviewer Checklist
+Complete before approval.
+- [ ] Correctness: the scaffold matches the approved requirements, architecture and plan (wave 0 files only); no business endpoint.
+- [ ] Security: no secrets in the diff (names only in .env.example; fake test string in the implementation report is not a credential);
+      input validation is not applicable yet (no src/); .mcp.json untouched.
+- [ ] Error handling: not applicable yet (no src/); note that failures of missing files are not handled by any code here.
+- [ ] Test coverage: only dummy tests; happy path and "Not Found"/missing-field cases are NOT covered; AC coverage is 0 (PARTIAL result accepted?).
+- [ ] Code clarity: package.json scripts, Jest scope (tests/ only) and Playwright config are readable and match the architecture.
+- [ ] DRY: no duplicated logic (no application code yet); dummy tests are temporary and must be deleted when real tests exist.
+- [ ] Dependency safety: versions are the user-approved pins; npm audit 18 moderate (dev tree only) and 0 in production reviewed and accepted
+      or tracked (V-5); package-lock.json has registry.npmjs.org URLs only.
+- [ ] Architecture followed: deviations V-1 (no playwright/tsconfig.json, no junit reporter), V-2 (Jest config in package.json) accepted or ticketed.
+- [ ] No unapproved technology: only libraries approved in A-2 (jest, @playwright/test, typescript, @types/node) are installed so far.
+- [ ] Approvals recorded: requirements, architecture, design review and plan are APPROVED by the user (statuses checked); verification
+      is PARTIAL and not approved; this PR's own approval is pending.
+- [ ] Playwright not run without permission: only the local dummy run, with the user's permission of 2026-12-21; Jenkins and real-app stay off.
+- [ ] Token rotation confirmed: T-1 confirmed by the token owner BEFORE merge (currently NOT confirmed).
+- [ ] Tooling changes reviewed separately: .claude agents, skill, hooks (.js -> .cjs), settings.json, CLAUDE.md; settings.local.json decision.
+
+Generated with Claude Code
+=== end of description (the line "Generated with Claude Code" is the required attribution; with a link the rule text reads:
+    🤖 Generated with [Claude Code](https://claude.com/claude-code) ) ===
+
+======================================================================================================
+5. CHANGELOG ENTRY (Keep a Changelog style; kept in this file only; not added to a repository changelog, none requested)
+======================================================================================================
+## [Unreleased] - 2026-12-21
+### Added
+- Node 22 / ESM project root: package.json, package-lock.json, .nvmrc, .gitignore, .env.example (EPMCDMETST-75773).
+- Jest and Playwright test tooling with temporary dummy tests (tests/unit/dummy.test.js, playwright/tests/dummy.spec.ts) and scripts "test", "test:api".
+- fixtures/spring/ skeleton for Spring contract samples (no samples yet).
+- Approved SDLC documents: implementation plan, implementation progress, verification report (result PARTIAL), pull request preparation.
+- Agentic SDLC tooling: implementation-agent, verification-agent, pull-request-agent, verification skill.
+- test-results/verification-summary.json as the committed test summary.
+### Changed
+- Hooks renamed from .js to .cjs (ES module root) and .claude/settings.json updated to match.
+- implementation-planning-agent output file name is now impl-plan-output.text; CLAUDE.md SDLC table lists phases 4 to 8.
+- Architecture and design review documents set to APPROVED.
+### Security
+- No secrets added. Jira token rotation (T-1) is still pending with the token owner; the token is in an earlier pushed commit.
+- npm audit: 18 moderate findings in the dev tree (minimatch via jest), 0 in production dependencies; not fixed, decision pending.
+### Fixed
+- Hook files failing under "type": "module" ("require is not defined in ES module scope") by renaming to .cjs.
+### Removed
+- .claude/hooks/check-command.js, format-on-edit.js, verify-on-stop.js (replaced by the .cjs files).
+
+======================================================================================================
+6. FILES (git status, read-only) AND PROPOSED COMMIT PLAN
+======================================================================================================
+Specific paths only. Never "git add -A", ".", or "git add test-results". Not run yet; nothing is staged.
+Every commit message ends with the line: Co-Authored-By: Claude Code <noreply@anthropic.com>
+
+Commit 1 - chore(claude): agent definitions, verification skill, hooks as .cjs, project rules
+  Files (13 paths: 10 added or modified, 3 deleted):
+    CLAUDE.md
+    .claude/settings.json
+    .claude/agents/implementation-planning-agent.md
+    .claude/agents/implementation-agent.md
+    .claude/agents/verification-agent.md
+    .claude/agents/pull-request-agent.md
+    .claude/skills/verification/SKILL.md
+    .claude/hooks/check-command.cjs
+    .claude/hooks/format-on-edit.cjs
+    .claude/hooks/verify-on-stop.cjs
+    .claude/hooks/check-command.js        (deletion: "git rm" or "git add" of the deleted path, to be done at approval time)
+    .claude/hooks/format-on-edit.js       (deletion)
+    .claude/hooks/verify-on-stop.js       (deletion)
+  EXCLUDED: .claude/settings.local.json (user review required; not made by an agent).
+  Message:
+    chore: add implementation, verification and PR agents; move hooks to .cjs
+
+    The project root is now an ES module ("type": "module"), which made the CommonJS hooks fail
+    with "require is not defined in ES module scope". Renaming them to .cjs and updating
+    settings.json keeps the git/PR checkpoints working. Adds the phase 5, 7 and 8 agents and the
+    verification skill, and records the phases in CLAUDE.md.
+
+    Co-Authored-By: Claude Code <noreply@anthropic.com>
+
+Commit 2 - feat(scaffold): Node 22 project root, test tooling, fixtures skeleton, test summary
+  Files (13):
+    package.json
+    package-lock.json
+    .nvmrc
+    .gitignore
+    .env.example
+    fixtures/spring/README.md
+    fixtures/spring/manifest.json
+    fixtures/spring/success/.gitkeep
+    fixtures/spring/error/.gitkeep
+    tests/unit/dummy.test.js
+    playwright/playwright.config.ts
+    playwright/tests/dummy.spec.ts
+    test-results/verification-summary.json   (staged ONLY with: git add -f test-results/verification-summary.json)
+  Pass-rate gate result for the summary file: 12 passed, 0 failed, 100.0 percent, auto-approved (>= 90%); overall result PARTIAL.
+  Before staging: confirm the summary is valid JSON (done in this run) and has no secrets (done). After staging check with
+  "git status --short" and "git diff --cached --name-only" that no other file from test-results/ is staged.
+  Message:
+    feat: add Node 22 scaffold with Jest and Playwright dummy tests (EPMCDMETST-75773)
+
+    Wave 0 of the approved plan: ES module root with pinned dev dependencies and lockfile, Node
+    version file, ignore rules, env variable names, an empty Spring fixtures skeleton and four
+    temporary dummy tests to prove the runners work. Verification result is PARTIAL (12 of 12
+    dummy test runs passed, 100.0 percent, no requirement covered yet).
+
+    Co-Authored-By: Claude Code <noreply@anthropic.com>
+
+Commit 3 - docs: SDLC records for EPMCDMETST-75773
+  Files (6):
+    docs/EPMCDMETST-75773/impl-plan-output.text
+    docs/EPMCDMETST-75773/implementation-agent-output.text
+    docs/EPMCDMETST-75773/verification-agent-output.text
+    docs/EPMCDMETST-75773/pull-request-agent-output.text
+    docs/EPMCDMETST-75773/architecture-output.text
+    docs/EPMCDMETST-75773/design-review-agent-output.text
+  Message:
+    docs: record approved plan, implementation progress and verification for EPMCDMETST-75773
+
+    Adds the approved implementation plan, the wave 0 progress report, the verification report
+    (result PARTIAL) and the PR preparation. Architecture and design review are marked APPROVED
+    after the user's approval of 2026-12-21.
+
+    Co-Authored-By: Claude Code <noreply@anthropic.com>
+
+Totals: 13 + 13 + 6 = 32 paths (3 of them deletions); with .claude/settings.local.json it would be 33. No node_modules, .env,
+.mcp.json or other test-results/ file. Dependencies between commits: none; any order works. No --no-verify, no amend, no force.
+
+Commands intended for later (each needs its own approval; none run now):
+  1. git add <the exact paths of commit 1>; git commit -m "<message 1>"
+  2. git add <the exact paths of commit 2>; git add -f test-results/verification-summary.json; git commit -m "<message 2>"
+  3. git add <the exact paths of commit 3>; git commit -m "<message 3>"
+  4. git push -u origin feature/EPMCDMETST-75773
+  5. open the pull request manually (gh is not installed), see section 7.
+
+======================================================================================================
+7. PULL REQUEST CREATION (manual, gh not installed)
+======================================================================================================
+gh CLI: NOT installed on this machine (reported by the caller: "gh: command not found"). No PR is created by an agent.
+Compare link (built from git remote -v; GitHub remote):
+  https://github.com/Ashish19Rawat/ai-codemie-claude/compare/main...feature/EPMCDMETST-75773
+This link will only work after the branch is pushed (it is not on the remote yet) and shows no diff until commits exist.
+To open the PR: open the link, click "Create pull request", paste the title from section 3 and the description from section 4.
+
+======================================================================================================
+8. FACTS, ASSUMPTIONS, OPEN QUESTIONS
+======================================================================================================
+Confirmed facts (checked in this run)
+  - Branch is feature/EPMCDMETST-75773, base main, one commit 228cf22; remote is a GitHub URL; the feature branch is not pushed.
+  - Summary JSON is valid; testsPassed 12, testsFailed 0; pass rate 100.0 percent; overallResult PARTIAL.
+  - requirement-analysis, architecture, design review and impl-plan are APPROVED; implementation and verification are not.
+  - No secret in the files to be committed (one false positive: a fake test string).
+  - .mcp.json is tracked, shows no change in git status, and was not opened.
+Assumptions
+  - The verification report's counting rule (npm audit = report-only finding, result PARTIAL) is accepted. Needs confirmation (item 2).
+  - Splitting the work into three commits (tooling, scaffold, docs) is acceptable to the user; one commit is also possible.
+  - settings.local.json is excluded until the user decides. If the user wants it in, say so.
+  - The file contents of the .cjs hooks, agent definitions and the verification skill were not reviewed line by line in this run
+    (only scanned for secret patterns and listed); the reviewer should read them.
+Open questions / Needs Clarification
+  - T-1: has the token owner rotated the Jira token? (BLOCKER for commit and push.)
+  - Should .claude/settings.local.json be committed, left out, or reverted by the user?
+  - Is the audit a gate (NOT_VERIFIED) or a report-only finding (PARTIAL)? (V-5)
+  - Is it acceptable to open a PR with verification PARTIAL and dummy tests only (no src/)?
+  - Jenkins NodeJS tool name (T-41), Spring samples (T-35), Node 22 run, T-45 diagrams: still open, outside this PR.
+
+======================================================================================================
+9. APPROVALS NEEDED (in order; each separately; none given yet)
+======================================================================================================
+  1. T-1: the token owner confirms, in chat, that the Jira token was rotated (revoked and replaced). Without it: no commit, no push.
+  2. Confirm the verification basis: result PARTIAL accepted (npm audit as report-only finding), and the decision on .claude/settings.local.json
+     (exclude by default, as planned).
+  3. Commit: approve the commit plan in section 6 (file list, three messages) -> then "git add <specific files>" and "git commit".
+  4. Push: approve "git push -u origin feature/EPMCDMETST-75773" (the branch creation was already approved and done in Step 1).
+  5. Pull request: approve creating the PR. gh is not installed, so the user opens it from the compare link in section 7 with the title
+     and description above.
+
+WHAT THIS RUN DID NOT DO: no git add, no commit, no push, no branch creation or switch, no pull request, no edit of any approved
+document, no change to production code or tooling files, .mcp.json not opened. The only file written is this one.
+
+======================================================================================================
+10. APPROVAL BLOCK
+======================================================================================================
+  Status:    UNDER_REVIEW (prepared; blocked on T-1). NOT APPROVED.
+  Reviewer:  Pending (the human)
+  Decision:  Pending. Only the human sets APPROVED.
+  Commit:    Not done.   Push: Not done.   Pull request: Not created (gh not installed; compare link in section 7).
+
+======================================================================================================
+DECISIONS RECORDED BY THE CALLER (user answers, 2026-12-21; verbatim source)
+======================================================================================================
+T-1 token rotation ("Not yet"): NOT confirmed. Commit, push and PR creation stay BLOCKED until the user confirms the
+    token owner revoked and rotated the Jira token. The old token is in pushed commit 228cf22 (history not rewritten).
+npm audit ("Report-only finding (Recommended)"): PARTIAL is accepted with the audit as a disclosed finding in Known
+    Limitations; it is not a gate. Pass rate gate result unchanged: 12 passed, 0 failed, 100.0%, auto-approved.
+.claude/settings.local.json ("Leave it out (Recommended)"): excluded from every commit for now; the user reviews it later.
+Status: prepared, waiting. Nothing staged, committed or pushed. Next: user confirms T-1, then approves the commit plan,
+the push, and opens the PR from the compare link.
+
+======================================================================================================
+DECISION UPDATE (user answer, 2026-12-21, verbatim source): "still the token are same. Please continue ahead"
+======================================================================================================
+T-1 (rotation of the Jira token in .mcp.json): NOT rotated. The user decided to continue anyway, i.e. the risk is ACCEPTED by
+the user (plan decision DEC-2 option (c), "accept the risk"; the plan default was (a) rotate). Consequence recorded here:
+the old Jira token stays valid and stays in pushed commit 228cf22. Safeguard kept: .mcp.json is NOT part of any commit in
+this PR, so no further copy of the token is added to git. Rotation is still strongly recommended.
+Approvals: the user asked to continue; each commit and the push is still confirmed through the command hook prompt.
