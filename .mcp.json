@@ -6,7 +6,7 @@
       "env": {
         "JIRA_URL": "https://jiraeu.epam.com",
         "JIRA_USERNAME": "ashishsingh_rawat@epam.com",
-        "JIRA_API_TOKEN": "hWqSpAQt5fXgnUaMo4ExHxRYy50R5TQk5MjxwI"
+        "JIRA_API_TOKEN": "JIRA_API_TOKEN"
       }
     }
   }
