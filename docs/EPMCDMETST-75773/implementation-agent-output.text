@@ -1,0 +1,385 @@
+IMPLEMENTATION PROGRESS - EPMCDMETST-75773: Migrate API from Spring to node (scaffold only; no business endpoint)
+
+======================================================================================================
+1. HEADER
+======================================================================================================
+Key:           EPMCDMETST-75773
+Status:        IN_PROGRESS  (wave 0 of the plan done except T-1 BLOCKED and T-45 human; waves 1 to 11 NOT started)
+Run scope:     WAVE 0 only (caller instruction, 2026-12-21). Stopped after wave 0, as instructed.
+Last updated:  2026-12-21
+Author:        implementation-agent. Only the human sets APPROVED. Nothing was committed, pushed, staged or branched.
+Based on:      docs/EPMCDMETST-75773/requirement-analysis-agent-output.text   Status APPROVED (user, 2026-12-20)
+               docs/EPMCDMETST-75773/architecture-output.text                 Status APPROVED (user, 2026-12-21)
+               docs/EPMCDMETST-75773/design-review-agent-output.text          Status APPROVED (user, 2026-12-21)
+               docs/EPMCDMETST-75773/impl-plan-output.text                    Status APPROVED (user, 2026-12-21), DEC-1 to DEC-7 recorded (plan 10.5)
+               CLAUDE.md (project rules)
+Gate check:    All four inputs exist and are APPROVED. Gate passed. The approved documents were NOT edited by this agent.
+
+Environment (recorded as asked)
+  node --version   v24.21.0
+  npm --version    11.19.0
+  Platform         Windows 11 Enterprise 10.0.26300; npm script shell setting: default (cmd.exe on Windows)
+  npm registry     https://registry.npmjs.org/ (reachable; npm view and npm install worked)
+  LIMITATION L-1   The architecture and the plan require Node 22. This machine has Node 24.21.0. Every command below ran on
+                   Node 24.21.0, NOT on Node 22. Anything that depends on Node 22 behaviour is marked "Not verified on Node 22".
+                   Global Node was not changed and no Node 22 was installed (see approval request A-6).
+
+======================================================================================================
+2. WAVE 0 SCOPE AND BLOCKERS (restated)
+======================================================================================================
+Wave 0 in the plan: T-1, T-2, T-3, T-4, T-6, T-7, T-45.
+  T-1   OWNER ACTION, not confirmed done: BLOCKED. Not opened, read, printed, edited or committed: .mcp.json.
+        Not touched: .claude/settings.local.json (see observation O-1 below).
+  T-45  Human task (regenerate the three PNG diagrams): not mine, not started.
+  T-5   (spike results gate) is wave 1: NOT started in this run. The spike results are recorded in section 5 below as input to it.
+Doing: T-2, T-3, T-4 (spikes, scratch folders in the OS temp directory, outside the repository), T-6 and T-7 (repository files).
+
+======================================================================================================
+3. TASK PROGRESS TABLE
+======================================================================================================
+Task | Title                                         | Status       | Files created or changed                          | Tests added | Completion criterion met
+-----|-----------------------------------------------|--------------|---------------------------------------------------|-------------|---------------------------
+T-1  | Rotate Jira token, env ref in .mcp.json       | BLOCKED      | none (.mcp.json untouched by design)              | none        | no: owner action, not confirmed by the owner
+T-2  | Spike A: tooling                              | COMPLETED    | none in the repository (scratch: OS temp, deleted)| the checks  | yes for NV-1, NV-2, NV-3, NV-12 type-check, NV-14;
+     |                                               |              |                                                   |             | parts Not verified: Linux command form, Node 22 (see 5.1)
+T-3  | Spike B: Express 4 and Node 22 behaviours     | COMPLETED    | none in the repository (scratch deleted)          | the checks  | yes for NV-4 to NV-8 on Node 24.21.0; Not verified on Node 22
+T-4  | Spike C: Ajv, pino-http, dotenv               | COMPLETED    | none in the repository (scratch deleted)          | the checks  | yes: NV-9, NV-10, NV-11 each with an observed output
+T-6  | Root project files                            | VERIFIED     | package.json, .nvmrc, .gitignore, .env.example    | 3 checks    | yes: the three plan checks ran and passed (5.4)
+T-7  | fixtures/spring/ skeleton                     | VERIFIED     | fixtures/spring/README.md, manifest.json,         | 1 check     | yes: folder holds only the 4 planned files, manifest
+     |                                               |              | success/.gitkeep, error/.gitkeep                  |             | parses with entries = [] (5.4)
+T-45 | Regenerate the three PNG diagrams             | NOT_STARTED  | none                                              | n/a         | human task, not mine
+T-5  | Spike results gate (wave 1)                   | NOT_STARTED  | none                                              | n/a         | not in this run's scope
+
+Why COMPLETED and not VERIFIED for T-2, T-3, T-4: their definition of done says the results go into the "T-5 log" (a section
+appended to the plan file). T-5 is wave 1 and editing the approved plan needs approval (A-1). The results are recorded here instead.
+
+======================================================================================================
+4. COMMANDS RUN WITH REAL RESULTS
+======================================================================================================
+Read-only repository checks
+  node --version                                   v24.21.0
+  npm --version                                    11.19.0
+  npm config get registry                          https://registry.npmjs.org/
+  git status --short (before work)                 modified: .claude/agents/implementation-planning-agent.md, CLAUDE.md,
+                                                   architecture-output.text, design-review-agent-output.text; untracked:
+                                                   .claude/agents/implementation-agent.md, impl-plan-output.text
+  git log --oneline                                228cf22 first commit
+  git status --short (after work)                  see O-1: three unexpected changes that are not mine
+
+T-6 and T-7 checks (repository root)
+  node -e "JSON.parse(readFileSync('package.json'))" -> printed: module {"node":"22.x"} true ; exit 0
+  git check-ignore -v .env                         .gitignore:1:.env ; exit 0 (ignored)
+  git check-ignore -v node_modules/x reports/x playwright-report/x test-results/x   all four matched (.gitignore lines 2 to 5); exit 0
+     (first attempt used the names without a path below them and returned exit 1: a trailing-slash pattern only matches
+      directories, so the check was repeated with a child path; this is a test-form issue, not a file issue)
+  git check-ignore .mcp.json                       exit 1 (not ignored, as the plan requires; the file was NOT opened)
+  grep -cE '=.+' .env.example                      0 matches (no value after any "="); grep exit 1 = none
+  node manifest check                              entries is an array, length 0 ; exit 0
+  find fixtures -type f                            README.md, error/.gitkeep, manifest.json, success/.gitkeep (4 files)
+  find . -name package.json (excluding node_modules, .git)   exactly one: ./package.json
+
+Spike commands: see section 5 (each result names its command and exit code).
+
+Not run (and why)
+  - Playwright: never run (instruction and hook). Not even "npx playwright". Only "npx tsc --noEmit -p ..." in a scratch folder.
+  - Any git command that changes state: none run.
+  - npm install / npm ci in the repository: not run (T-8 is wave 2). There is no node_modules and no lockfile in the repository.
+  - npm run lint / npm test in the repository: nothing to run yet (no scripts, no tools; T-9 is wave 3).
+  - Anything on Linux or on Node 22: not available here.
+
+======================================================================================================
+5. SPIKE RESULTS (T-2, T-3, T-4) - input for T-5
+======================================================================================================
+All spikes ran in scratch folders in the OS temp directory (C:\Users\AshishSinghRawat\AppData\Local\Temp\spike-a, spike-b, spike-c,
+spike-pw). All scratch folders were deleted afterwards. No file was created in the repository by a spike.
+Versions used: express 4.22.3 (body-parser 1.20.9, http-errors 2.0.1), pino 10.4.0, pino-http 11.0.0, ajv 8.20.0, dotenv 18.0.10,
+jest 30.5.2, jest-junit 17.0.0, supertest 7.3.2, eslint 10.17.0, @eslint/js 10.0.1, globals 17.15.0, pino-pretty 13.2.0,
+@playwright/test 1.66.1, typescript 7.1.2, @types/node 22.20.8. Runtime for all runs: Node v24.21.0, npm 11.19.0 (L-1).
+
+5.1 Spike A (T-2): tooling
+NV-1  Jest ESM flag, @jest/globals, tests/-only scope                                                RESULT: works
+  Command: node --experimental-vm-modules ./node_modules/jest/bin/jest.js   (also through "npm test" with that exact script text,
+  which on this Windows machine runs through cmd.exe). Exit 0, 2 tests passed (one test imports jest from @jest/globals).
+  Prints "ExperimentalWarning: VM Modules is an experimental feature" on every run (harmless; stderr).
+  jest.config.js as ESM ("export default {...}", works through "type": "module"): roots ['<rootDir>/tests'] and
+  testMatch ['<rootDir>/tests/**/*.test.js'].
+  Scope check (DR-2 confirmed): with playwright/tests/y.spec.ts present, "--listTests" with the scoped config lists only tests/x.test.js;
+  with NO roots/testMatch (default config) it lists BOTH files, and "npm test" FAILS (exit 1: "Cannot find module '@playwright/test'"
+  for the .spec.ts). So the scoped config is required.
+  jest-junit through "--reporters=default --reporters=jest-junit": exit 0, junit.xml written (written to the scratch folder root).
+  Not verified: the same command on Linux (a relative path with forward slashes and no shell syntax is expected to be valid there; not run);
+  Node 22.
+NV-2  npm engines behaviour, no browser download, versions                                           RESULT: works
+  (d) package.json "engines": {"node":"22.x"} on Node 24.21.0: "npm install" and "npm ci" print "npm warn EBADENGINE Unsupported engine"
+  and EXIT 0 (only a warning). "npm ci --engine-strict" FAILS with exit 1 (EBADENGINE). So engines is informative unless engine-strict is
+  set; the Jenkins Node-major check stays the enforcing check (matches DR-14 and the architecture).
+  (e) Installing @playwright/test 1.66.1 downloaded no browser: tested twice. The existing %LOCALAPPDATA%\ms-playwright listing was
+  identical before and after (same folders and dates); and a fresh install with PLAYWRIGHT_BROWSERS_PATH pointing at an empty folder left
+  that folder with 0 files. (A browser cache from an earlier Playwright use already exists on this machine; no new browser was fetched.)
+NV-3  supertest with Express 4 under Jest ESM                                                         RESULT: works
+  import request from 'supertest'; request(createApp()).get('/ok') returned 200 with the JSON body; exit 0. express is imported as
+  "import express from 'express'" (default import).
+NV-12 Playwright TypeScript type-check under root "type": "module"                                   RESULT: type-check works; runtime load Not verified
+  Files: playwright/tsconfig.json (module NodeNext, moduleResolution NodeNext, strict, noEmit, skipLibCheck, types ["node"]),
+  playwright/playwright.config.ts (defineConfig, baseURL from process.env.BASE_URL, list + junit reporters),
+  playwright/tests/y.spec.ts. "npx tsc --noEmit -p playwright/tsconfig.json": exit 0 (tsc Version 7.1.2).
+  Negative control (a deliberate "const n: number = 'x'"): exit 2 with TS2322, so the check really type-checks.
+  No Playwright command was run. Whether Playwright loads playwright.config.ts under "type": "module" stays Not verified until T-38.
+NV-14 Library versions (registry view, plus install in the scratch project)                           RESULT: recorded
+  Latest on the registry today and what installed cleanly together: express 4.22.3 (dist-tag latest-4; latest is 5.3.0, NOT used),
+  pino 10.4.0, pino-http 11.0.0 (depends on pino ^10), ajv 8.20.0, dotenv 18.0.10, jest 30.5.2 (engines ^18.14||^20||^22||>=24),
+  jest-junit 17.0.0 (>=20), supertest 7.3.2, eslint 10.17.0, @eslint/js 10.0.1, globals 17.15.0, pino-pretty 13.2.0,
+  @playwright/test 1.66.1 (>=20), typescript 7.1.2 (latest; 6.0.3 and 5.9.3 also exist, not tried), @types/node latest is 26.6.12 but the
+  22 line is 22.20.8 (installed and used).
+  Version notes for T-5 and T-8:
+   - eslint 10.17.0 and @eslint/js 10.0.1 declare engines node ^20.19.0 || ^22.13.0 || >=24. A Jenkins NodeJS tool providing Node 22.0 to
+     22.12 would not satisfy them. eslint 9.39.5 (engines ^18.18 || ^20.9 || >=21.1) has no such limit; it was NOT run in the spike.
+     Flat config, ignores and no-console were verified on eslint 10.17.0 (exit 0 clean, exit 1 on a console.log in src/, playwright/
+     not linted).
+   - @types/node should follow the runtime major: 22.20.8, not 26.x.
+   - "npm audit": 18 moderate findings, all in the dev tree (jest 30.5.2 via minimatch). "npm audit --omit=dev" (express only) found 0.
+     The suggested fix is a breaking change to jest 30.4.2. Not acted on.
+   - npm 11.19 prints "npm warn install-scripts 1 package has install scripts not yet covered by allowScripts: @parcel/watcher@2.6.0"
+     (pulled in by jest > @jest/core > jest-haste-map). Install still exits 0. A future npm may block it; an allowScripts setting would
+     be a new configuration (approval A-5 if it becomes needed).
+
+5.2 Spike B (T-3): Express 4 and Node runtime behaviours (Node v24.21.0; Node 22 Not verified)
+NV-4  Express 4 async rejection; router-level wrapper                                                RESULT: works with change X
+  (a) Express 4.22.3 does NOT forward a rejected promise. An async handler that throws, with no process listener: the process crashes
+      (Node prints the error, exit code 1). With an unhandledRejection listener that only logs: the request HANGS (client abort after
+      1.5 s). A synchronous throw in a handler is caught by Express (500 through the error middleware).
+  (b) A wrapper (call fn, catch a sync throw, attach .catch(next) to a returned promise) installed at router level works for every
+      form tested, each returning 500 through the central error middleware instead of hanging:
+      router.get, router.post, router.all, router.route().get().post() (both methods), handler arrays, nested arrays, several handlers
+      in one call, router.use(path, fn), router.param, a sync throw, and an async rejection thrown inside an error-arity middleware.
+      Method of the spike: override router.route() so the returned Route's methods wrap their arguments, and override router.use() and
+      router.param(). In Express 4.22.3, router.get/post/all call this.route(path) internally, so overriding route() is enough for them
+      (an internal detail: T-30 must test each route form, as planned).
+      A plain express.Router() (not made by the factory) is NOT wrapped: its async handler hangs and raises an unhandled rejection.
+      A marker property set on factory routers (Object.defineProperty) was readable (true on the factory router, undefined on a plain one),
+      so the Option A guard (accept only routers made by the factory) is feasible.
+  Error-arity middleware: the wrapper MUST keep arity 4 for a function with 4 parameters. Negative control: wrapping it with a 3-parameter
+  wrapper made Express treat it as normal middleware and skip it (the rejection message from the error middleware was lost). The
+  async-handler therefore needs a separate 4-parameter branch (or must not wrap error middleware).
+  Not covered by router-level wrapping: handlers registered on the app object directly (app.get etc.) and a sub-router passed to
+  router.use() that was not made by the factory. createApp must register no handler directly.
+  CONCLUSION for DEC-1: Option A (registry owns the wrapper through a router factory) is FEASIBLE. The fallback to Option B is not needed.
+NV-5  Unhandled rejection and uncaughtException on Node 24.21.0                                      RESULT: observed; Node 22 Not verified
+  - Default (no listener): unhandled rejection ends the process, exit code 1.
+  - With unhandledRejection listener plus process.exit(1): listener ran, exit code 1.
+  - With ONLY an uncaughtException listener, an unhandled rejection is delivered to it (origin "unhandledRejection").
+  - With both listeners, a rejection goes to unhandledRejection and a thrown error in a timer goes to uncaughtException
+    (origin "uncaughtException"); exit code 1 after process.exit(1).
+  - Pending log write: a pino logger.fatal followed immediately by process.exit(1) kept the line in 3 of 3 runs (default synchronous
+    destination, async destination pino.destination({sync:false}) with and without logger.flush(cb), stdout redirected to a file) and in
+    2 of 2 runs through a pipe. This is observation, not a guarantee for asynchronous destinations. Recommendation for T-24: keep pino's
+    default synchronous stdout destination in production, and call logger.flush before exit if an async destination is ever used.
+NV-6  body-parser (1.20.9) errors, express.json() defaults                                           RESULT: works with change X
+  Observed error objects (all have status and statusCode with equal values, and expose true):
+   - malformed JSON:        SyntaxError, type "entity.parse.failed", status 400. Also a non-object top level such as "str" (strict mode): same.
+   - body over the limit:   PayloadTooLargeError, type "entity.too.large", status 413, with limit 102400 and length. The default limit is
+                            102400 bytes (100kb, from body-parser source "102400 // 100kb default"). Exactly 102400 bytes: accepted (200).
+                            102401 bytes and a 1 MB body: 413.
+   - unsupported encoding:  UnsupportedMediaTypeError, type "encoding.unsupported", status 415 (Content-Encoding: foo).
+   - unsupported charset:   UnsupportedMediaTypeError, type "charset.unsupported", status 415 (charset=iso-8859-1). NOTE: charset=utf-16
+                            did NOT give 415: it gave 400 entity.parse.failed.
+   - a wrong Content-Type (text/plain): not an error; the body is ignored and the request continues (200).
+  Property names for T-18: use err.type (entity.parse.failed, entity.too.large) and err.status (a number 400 to 499) for "other 4xx".
+  The mapping in the architecture (malformed JSON 400 MALFORMED_JSON, too large 413 PAYLOAD_TOO_LARGE, other 4xx CLIENT_ERROR with status kept)
+  is consistent with these observations. No contradiction with the architecture.
+  SAFETY FINDING (security, no approval needed but T-18 and T-29 must respect it): for malformed JSON the error object carries the raw
+  request body in err.body, and err.message quotes a piece of the body (for example Unexpected token ... "str" is not valid JSON, or a
+  position in the text). So the error handler must never put err.message or err.body in the response (the architecture already forbids
+  echoing input) AND must not log err.message or err.body for these 4xx errors, because they can contain a secret the client sent.
+  Recommendation: log only type, status and the safe code for 4xx client errors.
+NV-7  Main guard for server.js                                                                       RESULT: works; Node 22 Not verified for import.meta.main
+  PD-2 form: const isMain = import.meta.url === pathToFileURL(process.argv[1]).href. Observed isMain true when run as: node guard.mjs,
+  node ./guard.mjs, npm start, an absolute path with a lower-case drive letter, an absolute path with backslashes, a path containing
+  spaces. isMain false when imported by another file and when imported from "node --input-type=module -e". A second form that compares
+  fs.realpathSync of both paths gave the same results (it is more tolerant of symlinks; no symlink was tested).
+  import.meta.main was true when run directly and false when imported, on Node 24.21.0. Whether the installed Node 22 minor has it is
+  Not verified, so server.js should use the pathToFileURL form (PD-2), which needs no newer Node.
+  Linux: reasoning only (argv[1] is an absolute path there; the form is expected to behave the same); not run.
+NV-8  Graceful shutdown                                                                              RESULT: works with change X
+  - server.close() stops accepting at once (a new request got ECONNREFUSED).
+  - An idle keep-alive connection that exists when close() is called is closed by close() at once (0 ms).
+  - A connection that was IN FLIGHT when close() was called and then went idle is NOT closed by close() alone: close() resolved only
+    when the timeout fired and closeAllConnections() ran (3001 ms for a 3000 ms timeout), although the request itself finished in
+    about 600 ms. Calling server.closeIdleConnections() once after close() did not help (3001 ms).
+  - Working pattern (562 ms, not forced): server.close(cb); server.closeIdleConnections(); plus an unref'd setInterval (50 ms) that calls
+    server.closeIdleConnections() until cb runs; plus an unref'd setTimeout(SHUTDOWN_TIMEOUT_MS) that calls server.closeAllConnections().
+  - A hanging request is cut at the timeout: closeAllConnections() ended it (client saw ECONNRESET), close() resolved right after.
+  - An unref'd setTimeout does not keep the process alive (the process exited 0 without its callback running).
+  Decision input for T-23/T-24: use the working pattern above (not close() alone). (A fixed 50 ms polling interval in production code is
+  not a test sleep.)
+
+5.3 Spike C (T-4): Ajv, pino-http, dotenv
+NV-9  Ajv 8.20.0                                                                                     RESULT: works with change X
+  - Import form under ESM: import { Ajv } from 'ajv' works (a function). import Ajv from 'ajv' also works as a constructor. Use the named
+    form (clearer, no reliance on interop).
+  - createAjv(options) = new Ajv({ strict: true, allErrors: true, ...options }); instance 1 with coerceTypes (and useDefaults), instance 2
+    without. Observed: the coercing instance turned PORT "3000" into the number 3000 (valid); the strict instance rejected the same
+    value in an object ("must be integer", valid false) and left it unchanged. opts.coerceTypes is true on one instance and undefined on
+    the other, so two instances from one factory is the working design.
+  - additionalProperties:false rejects unknown keys; allErrors:true reported all 3 problems (required, additionalProperties, type)
+    in one call; strict mode rejected an unknown schema keyword ("propertees") at compile time.
+  - Error objects contain: instancePath, schemaPath, keyword, params, message. None of the messages contained an input value (a fake secret
+    in a wrong-typed property, in an enum, and as an extra key was never in a message). One exception to remember: params for
+    additionalProperties holds the OFFENDING KEY NAME as an input string (params.additionalProperty). PD-7 (details = path, keyword,
+    message, no params) is therefore correct and must stay: do not pass params through.
+  - Coercion edge cases that matter for env values (T-15): "" is rejected for an integer (stays ""); " 3000 " becomes 3000; "1e3" becomes 1000;
+    "0x10" becomes 16; "3000.5" is rejected for an integer.
+  - useDefaults:true filled a default (PORT 3000) on an empty object.
+  - Env schema note for T-15: process.env contains many unrelated variables, so the env schema must not use additionalProperties:false on
+    the whole env object (validate a picked object of the known keys instead).
+NV-10 pino 10.4.0 and pino-http 11.0.0                                                               RESULT: works with change X
+  - pino-http default serializers log req.url WITH the query string AND a separate req.query object with the values. With a fake secret in
+    "?token=FAKE-SECRET-VALUE-123", the fake secret appeared in the log line. DR-17 is confirmed: a custom request serializer is REQUIRED.
+  - Working serializer (observed output): req(req) returns { id, method, path: (req.raw.originalUrl or req.url) split on "?" first part,
+    headers }, and res(res) returns { statusCode, headers }. The captured line had "path":"/api/v1/health", no query, and the fake secret did not
+    occur anywhere in the output (also Authorization and Cookie were [Redacted], and the set-cookie response header was [Redacted]).
+  - genReqId: () => crypto.randomUUID() worked (req.id is a UUID in the line). pino-http does NOT set a response header itself (client
+    saw no X-Request-Id), so the request-context middleware must set the header, as PD-3 says.
+  - Redaction paths: req.headers.authorization, req.headers.cookie, res.headers["set-cookie"] worked on pino-http output.
+    password, token, secret, apiKey at top level and "*.password" etc. at ONE nested level were redacted; a field two levels deep
+    (b.c.password) was NOT redacted (leaked). PD-9 says "top level and one nested level": that is exactly what pino does; deeper
+    nesting is not covered (limitation to document).
+  - pino writes to an injected Writable stream (lines captured); level "silent" wrote 0 lines. The default export of pino-http is the function
+    (import pinoHttp from 'pino-http'); a named pinoHttp export also exists.
+NV-11 dotenv 18.0.10                                                                                 RESULT: works
+  - dotenv.parse(fs.readFileSync(file)) returns an object WITHOUT touching process.env (keys unchanged, FROM_FILE undefined).
+  - Precedence: merged = { ...parsedFile, ...process.env } gave the real env value (PORT 5000 over 4000 from the file).
+  - A missing file: readFileSync throws ENOENT (readEnvironment must catch ENOENT and treat it as no .env).
+  - dotenv.config() mutates process.env (not to be used).
+  - An empty value in the file ("HOST=") parses to "" (empty string). See D-1 below: copying .env.example verbatim creates empty values.
+
+5.4 T-6 and T-7 files created (the only repository changes by this run, besides this progress file)
+  package.json     name api-node-migration, version 0.1.0, private true, description, "type": "module", engines {"node": "22.x"}. No
+                   scripts, no dependencies (T-8 and T-9 add them). The name, version and description are choices of this agent
+                   (the plan says "name"); change them if you want others.
+  .nvmrc           22
+  .gitignore       .env, node_modules/, reports/, playwright-report/, test-results/ (not .mcp.json, as planned)
+  .env.example     NODE_ENV, PORT, HOST, LOG_LEVEL, API_PREFIX, SHUTDOWN_TIMEOUT_MS, BASE_URL, each as NAME= with no value
+  fixtures/spring/README.md        how to add samples (success/ and error/ folders, manifest entry fields, sanitization rule). Its
+                                   "example" manifest entry is a layout illustration and says so; it is not a sample.
+  fixtures/spring/manifest.json    { "entries": [] }
+  fixtures/spring/success/.gitkeep, fixtures/spring/error/.gitkeep
+  No sample content exists anywhere. No folder was created beyond the architecture layout (src/, tests/, playwright/ are created
+  when their first task starts; T-6 and T-7 need only the root and fixtures/spring/).
+
+======================================================================================================
+6. BLOCKERS AND FAILURES
+======================================================================================================
+B-1  T-1 BLOCKED (owner action). Cause: only the token owner can rotate (revoke) the Jira token and replace the literal in .mcp.json.
+     This agent did not open, read, print, edit or commit .mcp.json. Needed: the owner's confirmation in chat (plan DEC-2). Unblocks:
+     T-44 (any commit or push) and NFR-5 closure. Does not block coding. Reminder from plan 2.2: .mcp.json is tracked and the first
+     commit appears to be pushed, so the old token may be in the pushed commit; revocation is what matters.
+No command failed in a way that needed a fix. Two observations that were failed attempts, both my test-form errors and both repeated
+correctly: (1) git check-ignore on directory names without a child path (exit 1, see section 4); (2) a sed expression for path
+display (shell quoting) in a spike; no repository effect.
+No hook blocked or asked anything in this run (no code under src/, tests/ or playwright/ was touched, so format-on-edit and verify-on-stop had
+nothing to do).
+
+======================================================================================================
+7. OBSERVATIONS (not caused by this agent; reported, not acted on)
+======================================================================================================
+O-1  git status after the work shows three changes this agent did not make and did not touch: ".claude/settings.local.json" is now
+     MODIFIED (it was not in the status list at the start of the run), and ".claude/agents/verification-agent.md" and
+     ".claude/skills/verification/SKILL.md" are new untracked files. Likely the harness or you during the session; confirm. This agent
+     did not open settings.local.json, per instruction. Because that file is tracked and may hold paths or credentials, review it before
+     any commit.
+
+======================================================================================================
+8. DEVIATIONS AND APPROVALS REQUESTED (numbered, each with the proposed default)
+======================================================================================================
+A-1  Where the spike results (the "T-5 log") are recorded.
+     Change: plan T-5 says to append the Verification log to the approved plan file. Editing an approved document needs your approval.
+     Why: T-5 is the next task. Assumption: you accept that the log lives in this progress file (section 5) instead.
+     Risk: none; the plan file stays as approved. Affected: impl-plan-output.text (not touched).
+     Proposed default: do NOT edit the plan; section 5 of this file is the verification log, and T-5 will confirm or amend PD-1 to PD-9 here.
+A-2  Pins for T-8 (versions are approved by the plan only "as confirmed in T-5"). Proposed defaults, all verified installable together
+     in the scratch project on Node 24.21.0 unless noted: express 4.22.3, pino 10.4.0, pino-http 11.0.0, ajv 8.20.0, dotenv 18.0.10,
+     jest 30.5.2, jest-junit 17.0.0, supertest 7.3.2, globals 17.15.0, pino-pretty 13.2.0, @playwright/test 1.66.1, typescript 7.1.2,
+     @types/node 22.20.8. ESLint choice: (a) 10.17.0 plus @eslint/js 10.0.1 (verified in the spike, but needs Node 22.13 or newer on
+     Jenkins, which is Not Found today) or (b) 9.39.5 plus @eslint/js 9.39.5 (works on any Node 22; not run in the spike, so T-9 must
+     run it). Proposed default: (b), because UD-4 (the Jenkins Node 22 minor) is unknown; fall back to (a) if (b) misbehaves.
+     Pins are exact versions with the lockfile committed (plan T-8). No new library is introduced by this.
+A-3  Empty environment values (decision for T-15, touches DEC-3). .env.example lists names with no value, so copying it to .env gives
+     empty strings (HOST="", PORT=""), and an empty string is invalid for an integer (NV-9). The documents do not say what an empty value
+     means. Options: (a) treat an empty string as "not set" and use the default (readEnvironment drops empty values); (b) treat it as
+     invalid and fail with the key name. Proposed default: (a). Risk: a deliberate empty value cannot be expressed (none is needed).
+     Affected: src/config/index.js, tests/unit/config (T-15, T-28), README note.
+A-4  Logging of body-parser 4xx errors (security refinement for T-18 and T-29; no document says otherwise). Because err.message and err.body
+     can contain the client's raw text (NV-6), the error handler logs only type, status, code and request id for client 4xx errors, never
+     err.message or err.body. Proposed default: yes. Affected: middleware/error-handler.js and its tests only.
+A-5  npm "allowScripts" warning (NV-14): no action now. If a future npm blocks the @parcel/watcher install script, adding an
+     allowScripts setting is a new configuration and will be asked for then. Proposed default: do nothing now.
+A-6  Node 22 verification. This machine has Node 24.21.0 only. Option (a): continue on Node 24 and report every Node 22 point as Not
+     verified (the Jenkins version check and AC-1/NFR-2 evidence then come from Jenkins, T-41). Option (b): you provide Node 22 (for
+     example nvm-windows or a portable Node 22 you install yourself, outside this agent's permission). Option (c): I run
+     "npx -p node@22 node ..." which downloads a Node 22 binary into the npm cache (outside the project folder, so it needs your approval).
+     Proposed default: (a), with (b) preferred if you can do it. The same spikes are cheap to re-run on Node 22 if you provide it.
+A-7  Default stays: no commit. When wave 0 is accepted, the files from T-6 and T-7 and this progress file are ready to commit, but
+     nothing is committed (plan T-44; also T-1 is not confirmed). Proposed default: wait.
+No deviation from the approved design was made. No new dependency, folder, component, error code or configuration variable was added
+(BASE_URL in .env.example is in the plan T-6 list).
+
+======================================================================================================
+9. DECISIONS NEEDED
+======================================================================================================
+D-1  A-3 (empty env values), default (a).
+D-2  A-2 ESLint 9 or 10, default (b) 9.39.5.
+D-3  A-6 Node 22 approach, default (a).
+D-4  A-1 location of the T-5 log, default: this file.
+(DEC-1 needs no new answer: Option A is feasible per NV-4. T-1 is waiting for the token owner.)
+
+======================================================================================================
+10. LIMITATIONS AND "NOT VERIFIED" ITEMS
+======================================================================================================
+- L-1 Node 24.21.0 instead of 22 (section 1). Not verified on Node 22: NV-5 behaviour, NV-7 (import.meta.main), NV-8, the Jest flag run,
+  the eslint 10 engines range (a Node 22.0 to 22.12 run).
+- Not verified on Linux: the Jest command form, the main guard. Reasoned only.
+- NV-12: Playwright loading playwright.config.ts under "type": "module" at run time (needs T-38 permission). Only a type-check was done.
+- NV-13: Jenkinsfile syntax and the NodeJS tool: not run (T-40, T-41).
+- typescript 7.1.2 was used for the type-check. 6.0.3 and 5.9.3 were not tried. Playwright reads TS itself, so tsc is only the type-check.
+- eslint 9.39.5 was not run (A-2).
+- The spike used its own small router factory; the real one (T-21) is written by this plan later and re-tested in T-30.
+- The registry state is "today" (2026-12-21); pins are valid only as installed with a lockfile (T-8).
+- T-6 check "a root that Node 22 and npm accept": npm 11.19 on Node 24 accepted package.json (warns on engines, as expected). Node 22: Not verified.
+
+======================================================================================================
+11. NEXT STEP
+======================================================================================================
+Wave 1 (plan): T-5, T-10, T-11.
+  T-5 needs your answer to A-1 and D-4 (where to log), and uses section 5 above. No contradiction with the architecture was found, so
+      T-5 does not have to stop.
+  T-10 (errors/) and T-11 (http/response) need only T-6 (done). They create src/ and use relative imports with the .js extension.
+      T-10 assumes DEC-4 defaults (done). T-11 needs createEnvelope per ADR-4. Their unit tests (T-25) cannot run until T-8 (install) and
+      T-9 (Jest and ESLint config) exist, which are waves 2 and 3, so per plan the code is written first and its tests run later;
+      this means T-10 and T-11 cannot reach COMPLETED (tests pass) before T-25 runs, unless you allow T-8 and T-9 earlier. Proposed
+      default: do wave 1 as the plan says and mark T-10 and T-11 COMPLETED only after T-25 passes. Raise this if you prefer to reorder.
+Still outside this agent: T-1 (token owner), T-45 (you), T-35 (Spring samples), T-41 (Jenkins tool name), T-38 and T-39 (Playwright permission).
+Commit: Not done. No approval requested yet.
+
+======================================================================================================
+USER APPROVALS AND USER-REQUESTED ADDITION (added by the caller, 2026-12-21; not part of the wave 0 agent run)
+======================================================================================================
+Approvals given by the user (answers verbatim as the source):
+  A-1 "In the progress file (Recommended)"  - the T-5 spike log is recorded here, the approved plan stays untouched.
+  A-2 "Approve, ESLint 9.39.5 (Recommended)" - versions approved for T-8: express 4.22.3, pino 10.4.0, pino-http 11.0.0,
+      ajv 8.20.0, dotenv 18.0.10, jest 30.5.2, jest-junit 17.0.0, supertest 7.3.2, pino-pretty 13.2.0, globals 17.15.0,
+      @playwright/test 1.66.1, typescript 7.1.2, @types/node 22.20.8, ESLint 9.39.5 (T-9 must test ESLint 9 itself).
+  A-3/A-4 "Accept both (Recommended)" - empty env values count as unset; the error handler never logs or returns
+      err.message or err.body for 4xx errors.
+  A-6 "Continue on Node 24 (Recommended)" - Node 22 behaviour stays Not verified.
+
+User-requested addition (outside the wave order of the plan, on the user's explicit instruction):
+  "create some dummy test for devlopement and for playwright test ... 1 or 2 test for each ... use tests folder and
+  playwright/tests folder". Created, NOT run (no dependencies installed; Playwright is not run by agents):
+    tests/unit/dummy.test.js              2 Jest tests (arithmetic, ES module check)
+    playwright/tests/dummy.spec.ts        2 Playwright tests (runner executes, request context without a server)
+    playwright/playwright.config.ts       minimal config (testDir ./tests, list reporter, baseURL from BASE_URL, no webServer)
+    package.json                          added scripts "test" and "test:api", devDependencies jest 30.5.2, @playwright/test 1.66.1,
+                                          typescript 7.1.2, @types/node 22.20.8 (versions approved in A-2), Jest config scoped to tests/
+  The dummy tests are temporary: delete them when real tests exist. Status: created, not executed, not VERIFIED.
+  To run (by the user): npm install ; npm test ; npm run test:api

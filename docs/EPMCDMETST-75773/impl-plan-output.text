@@ -1,0 +1,857 @@
+IMPLEMENTATION PLAN - EPMCDMETST-75773: Migrate API from Spring to node (scaffold only; no business endpoint)
+
+======================================================================================================
+1. HEADER
+======================================================================================================
+Key:           EPMCDMETST-75773
+Title:         Migrate API from Spring to node (scaffold only)
+Status:        APPROVED  (approved by the user (Ashish Singh Rawat) in chat on 2026-12-21, answer "Defaults and the plan"; the planner did not set it)
+Gate record:   Planned against an architecture that was UNDER_REVIEW (not APPROVED) at the time (user-requested draft,
+               2026-12-21). UPDATE 2026-12-21 (added by the caller, not by the planner): the user then approved the architecture and the
+               design review (answer "Approve both"), so both are now APPROVED. The plan content was not re-run and is
+               unchanged. The user then approved the plan and accepted the defaults for DEC-1 to DEC-7 (section 10.5). If the
+               architecture changes, the affected tasks are re-planned.
+Based on:      docs/EPMCDMETST-75773/architecture-output.text            Status APPROVED by the user 2026-12-21 (was UNDER_REVIEW when planned; amended Pass 2 and 2b)
+               docs/EPMCDMETST-75773/requirement-analysis-agent-output.text  Status APPROVED (user, 2026-12-20)
+               docs/EPMCDMETST-75773/design-review-agent-output.text     Status APPROVED by the user 2026-12-21 (was UNDER_REVIEW when planned; 24 RESOLVED as text amendments,
+                                                                          DR-1 and DR-11 DEFERRED, 0 OPEN; decisions D-1 to D-9)
+Jira:          Not re-fetched (Jira MCP not used); the three documents are the source of truth.
+Last updated:  2026-12-21
+Author:        implementation-planning-agent (plan only; no application code written, nothing committed or pushed)
+Legend:        Confirmed = fixed by a document or a user answer. Recommendation = proposed, needs human approval.
+               Not verified = tool or library behaviour not checked (nothing was run). Not Found / Needs Clarification as
+               in the project convention. "PD-n" = a value this plan fixes (plan decision, Recommendation). "DEC-n" = a
+               decision the human must make (section 10.2). "UD-n" = unresolved architectural dependency (section 2).
+Priority rubric used in this plan (relative, not a time estimate):
+               P0 = deliverable a requirement mandates that can be built AND verified now.
+               P1 = deliverable a requirement mandates whose verification is gated or blocked by an outside input
+                    (Playwright run permission, Spring samples, Jenkins tool name), or that is not needed by an AC today.
+               P2 = could; human housekeeping that blocks nothing.
+Size:          S, M, L are relative labels, not hours or days.
+
+======================================================================================================
+2. SCOPE, CONSTRAINTS, UNRESOLVED ARCHITECTURAL DEPENDENCIES
+======================================================================================================
+2.1 Scope and fixed constraints (Confirmed; not re-decided here)
+  Scope: the scaffold of the Node.js version of the Spring API (architecture section 2): Express app with layered
+  structure, per-environment config, routing mechanism with ONE route (GET /api/v1/health), request/response handling,
+  one central error handler, Ajv validation, one envelope factory, pino logging, Jest tests, Playwright (TypeScript)
+  project written but gated, Jenkinsfile, README, fixtures/spring/ skeleton and contract harness. No business endpoint.
+  Fixed: Node 22; JavaScript ES modules in src/; Express 4.x; Jest; Playwright with TypeScript in playwright/; ONE root
+  package.json; Ajv; pino (+ pino-http); Jenkins with the NodeJS plugin tool (name = placeholder); bare Express (no helmet,
+  no CORS); /api/v1 prefix; fixtures/spring/; provisional envelope (ADR-4); no authentication; no deploy stage.
+  Out of scope: any Spring endpoint, business logic, authentication, deployment, per-endpoint contract tests.
+  Hard rules for every task: no invented Spring contracts or samples; no secrets in any file or output; Playwright is
+  written but never run, and its Jenkins stage is never enabled, until the user gives explicit permission; no commit,
+  push or PR without the human's approval (CLAUDE.md, hooks).
+
+2.2 Repository state found while planning (differs from the documents; Needs Clarification, see UD-1)
+  The architecture (R-7, header) and the requirements say the folder is NOT a git repository. Read-only checks today show:
+    - C:\ai-codemie-claude IS a git repository: branch main, ONE commit 228cf22 "first commit", working tree clean.
+    - Remote origin = a GitHub URL (github.com/Ashish19Rawat/ai-codemie-claude); local main equals origin/main, so the
+      first commit appears to be already PUSHED.
+    - .mcp.json is TRACKED in that commit (git ls-files lists it). Whether the commit contains a literal token was NOT
+      checked: this planner did not open .mcp.json or the commit content (Not verified).
+    - .claude/settings.local.json is also tracked (content not reviewed; mentioned only because local settings can hold
+      credentials or paths).
+  Consequence: the design-review gate for DR-1 ("complete BEFORE the first commit", D-1) can no longer be met. If the
+  literal token is in the pushed commit, rotating (revoking) it is the only reliable fix. See UD-1 and DEC-2.
+
+2.3 UNRESOLVED ARCHITECTURAL DEPENDENCIES (listed before any task; none is decided by this plan unless stated)
+  Format: ID | item | source | what it blocks | handling in this plan
+
+  UD-1  DR-1 / Q10 / R-6: the Jira API token in .mcp.json. Rotation is an ACTION OF THE TOKEN OWNER; it is NOT done and is
+        not claimed as done. The value must not be read, pasted or reproduced by anyone in a chat, plan or log.
+        New fact (2.2): .mcp.json is tracked in a commit that appears to be pushed, so "before the first commit" is moot.
+        Blocks: T-1 (the first task), T-44 (any further commit or push), NFR-5 completion. Does not block coding.
+        Handling: T-1 is the first task, wave 0, owner = token owner. No scaffold commit and no push until T-1 is confirmed
+        by the owner (T-44 gate). Removing the value from git HISTORY (rewrite plus force-push) is a destructive human
+        decision and is NOT planned as a task: DEC-2.
+  UD-2  DR-11 / D-9 / R-3: who applies the mandatory async wrapper (router registry or each route author) and where
+        createApp({ extraRouters }) mounts relative to /api/v1 and not-found. The architecture deliberately left it to this
+        plan ("Leave it to the plan", 2026-12-21). The plan FLAGS it as an open item and proposes a resolution with
+        options and a default in section 3 (DEC-1). The architecture is not changed.
+        Blocks: T-12 (shape only), T-21 (routes registry), T-22 (createApp mount), T-30 (async test), T-42 (README rule).
+        Handling: tasks are planned against the proposed default and marked "blocked by DEC-1"; section 3.3 lists what
+        changes for each option. Spike T-3 supplies the Express 4 evidence (Not verified today).
+  UD-3  Spring JSON samples are Not Found (user must supply, sanitized, raw bodies). Blocks: the AC-8 contract check
+        EXECUTING (it skips with a reason while the manifest is empty), the FR-8/AC-7 "same shape as Spring" match, and
+        any adjustment of http/response. Handling: T-7 (skeleton), T-34 (harness), T-35 (BLOCKED task).
+  UD-4  The real Jenkins NodeJS plugin tool name (placeholder), the Node version it provides, Jenkins plugins, agent OS
+        and labels: Not Found. Blocks: T-41 (run the pipeline), AC-11 and NFR-2/NFR-4 evidence on Jenkins. New gap found
+        while planning: the agent OS decides sh versus bat in the Jenkinsfile (Needs Clarification, default sh, DEC-5).
+  UD-5  Playwright run permission is NOT given, and "who starts the app for Playwright" is DEFERRED (OQ-7c, ADR-8).
+        Blocks: T-38 (run Playwright), T-39 (enable the Jenkins stage), the Playwright part of AC-3, AC-4, AC-10. Playwright
+        files are written (T-36, T-37) and only type-checked (no Playwright command is run).
+  UD-6  Values the architecture lists as Recommendations and the plan must fix: PORT 3000, HOST 127.0.0.1,
+        SHUTDOWN_TIMEOUT_MS 10000, LOG_LEVEL per environment, API_PREFIX /api/v1, and the extra error codes MALFORMED_JSON
+        400, PAYLOAD_TOO_LARGE 413, CLIENT_ERROR (other 4xx). Handling: proposed defaults in section 3.2; the human
+        confirms them (DEC-3, DEC-4). T-10, T-15 are marked "default assumed".
+  UD-7  "Not verified" items in the architecture and review (full list with how to verify: section 3.4, NV-1 to NV-14):
+        Jest ESM flag and tests/-only scope on Windows; Ajv per-instance coercion and ESM import form; Express 4 async
+        rejection and router-level wrapping; Node 22 unhandled-rejection behaviour; body-parser error properties;
+        pino-http URL serialization; server.js main-guard form; shutdown connection closing; npm engines behaviour;
+        Playwright TS config under root "type": "module"; library versions. Handling: three spikes (T-2, T-3, T-4) and a
+        results gate (T-5) run BEFORE every task that depends on them.
+  UD-8  Architecture and design review are UNDER_REVIEW, not APPROVED. The three PNG diagrams are outdated until the human
+        regenerates them (D-8). Handling: T-45 (P2, human). Not blocking.
+  UD-9  The requirements file NFR-5 wording ("never from files") versus the git-ignored local .env: resolved as AS-7 in
+        the architecture (D-7); the requirements file was not edited. Informational; the human's call. No task.
+
+======================================================================================================
+3. PLAN DECISIONS, D-9 RESOLUTION PROPOSAL, NOT-VERIFIED LOG
+======================================================================================================
+3.1 D-9 / DR-11 open item: proposed resolution (for the human; DEC-1). The architecture is NOT changed.
+  The wrapper (middleware/async-handler.js) stays mandatory on Express 4.x in every option.
+  Option A (PROPOSED DEFAULT): the router registry owns the wrapper.
+    Owner: routes/. routes/ exports ONE router factory (working name createRouter, a plan-level name) that returns an
+    Express Router whose route-registration methods wrap every handler and middleware with async-handler.js. Feature
+    routers (health) and test probe routers are BOTH built with it. Authors write plain async handlers.
+    Mount point: the registry mounts built-in routers and every createApp({ extraRouters }) entry INSIDE the configured
+    prefix (/api/v1), after the built-in routers and BEFORE not-found. A probe at path /x answers at /api/v1/x.
+    Guard: the registry accepts only routers made by the factory (a marker property); any other router fails createApp
+    with a start-up error, so the rule cannot be bypassed silently.
+    Proof tests: unit test of the factory per Express 4 route form (get, post, all, route().get, handler arrays); an
+    integration test with a probe router from extraRouters whose async handler rejects, expecting 500 INTERNAL_ERROR
+    through the central handler (a missing wrapper makes the request hang and the test fail on the Jest timeout).
+    Risk: router-level wrapping for every Express 4 route form is Not verified (spike T-3). If T-3 shows a form cannot be
+    wrapped, the plan falls back to Option B and tells the human.
+  Option B: each route author wraps explicitly with async-handler.js; the registry only mounts; extraRouters mount at the
+    app root after the prefix routers and before not-found, each with its own path. Enforcement: README rule and code
+    review (an ESLint rule is possible later and is not planned). A probe test proves only the wrapper function, not a
+    registry rule (DR-11 note).
+  Option C: createApp wraps by walking each router's internal stack at mount time (covers plain routers). Relies on
+    Express internals (router.stack, layer.handle), Not verified, fragile on upgrade. Not recommended.
+  Default: A. Impact if the human picks another option: section 3.3.
+
+3.2 Values this plan fixes (Recommendations from the architecture, proposed as defaults; DEC-3, DEC-4)
+  Variable             | Default (proposed = architecture value)                | Rule
+  NODE_ENV             | development                                            | development, test, production
+  PORT                 | 3000                                                   | integer 0..65535 (0 = ephemeral)
+  HOST                 | 127.0.0.1                                              | non-empty string
+  LOG_LEVEL            | development debug, test silent, production info        | pino level names or silent
+  API_PREFIX           | /api/v1                                                | string starting with "/"
+  SHUTDOWN_TIMEOUT_MS  | 10000                                                  | integer greater than 0
+  Error codes          | VALIDATION_ERROR 400, NOT_FOUND 404, INTERNAL_ERROR 500 (user-confirmed, unchanged) plus MALFORMED_JSON 400,
+                       | PAYLOAD_TOO_LARGE 413, CLIENT_ERROR (any other 4xx, status kept, generic message): Recommendations.
+  No variable is required (no secret exists), so a clean checkout starts without a .env (AC-1).
+
+  Further plan decisions (PD; Recommendations; each is checked by the spike named; none changes the architecture)
+  PD-1  Jest script: node --experimental-vm-modules <jest bin path> (path Not verified, confirmed in T-2); jest.config.js
+        roots/testMatch = tests/ only; tests import from @jest/globals. Scripts: start, lint, test, test:ci (junit
+        reporter), test:api (Playwright, never run now).
+  PD-2  server.js main guard: run the entry part only when import.meta.url equals the file URL of process.argv[1]
+        (candidate form; the Node 22 minor in use may also offer import.meta.main, Not verified). Confirmed in T-3.
+  PD-3  Request id: generated per request (crypto.randomUUID), never taken from the client; response header X-Request-Id
+        (the header name is a plan proposal, not in the architecture).
+  PD-4  Health payload: data = { status: "ok" } (architecture says "data {status}"; the value is a plan proposal).
+  PD-5  fixtures/spring/manifest.json layout: { "entries": [ { "file": "success/<name>.json", "method": "...", "path":
+        "...", "status": 200 } ] }; kind = folder (success/ or error/); empty entries array at scaffold time.
+  PD-6  Invalid config: loadConfig throws ConfigError carrying key NAMES only; server.js writes ONE line to stderr via
+        process.stderr.write: {"level":"fatal","msg":"Invalid configuration","keys":["PORT"]}; exit code 1.
+  PD-7  Ajv error to safe details: details = [{ path: instancePath, keyword, message }]; no input values, no params.
+  PD-8  Exit codes: 0 clean shutdown; 1 invalid config, unhandledRejection, uncaughtException, shutdown timeout.
+  PD-9  Redaction list: req.headers.authorization, req.headers.cookie, res.headers["set-cookie"], and field names password,
+        token, secret, apiKey at top level and one nested level. Bodies and query values are never logged.
+  PD-10 Synthetic data used only to unit-test the contract comparison utility (inline objects, temp folders under the OS
+        temp directory) is NOT Spring sample content and is never stored under fixtures/spring/. Flagged as an
+        interpretation of "do not invent Spring content" for the human (DEC-6 covers it with the samples decision).
+
+3.3 What changes if DEC-1 is not the default
+  Option B: T-21 shrinks (registry only mounts, no factory, no marker guard); T-12 unchanged; T-22 mounts extraRouters at
+    the root before not-found; T-30 probe wraps explicitly; T-42 documents the author rule; add a reviewer checklist line.
+  Option C: T-22 gains the stack-walking wrapper and its spike evidence; T-21 shrinks; Not recommended.
+
+3.4 Not-verified log (nothing was run while planning). Each item: what to check, which task checks it, what it blocks.
+  NV-1  Jest ESM flag works on Windows when passed directly to node; @jest/globals import; roots/testMatch tests/ only
+        (a playwright/*.spec.ts present is NOT collected; check with --listTests). Task T-2. Blocks T-9.
+  NV-2  npm engines mismatch only warns (so the Jenkins check enforces); @playwright/test install does not download
+        browsers; exact versions to pin. Task T-2. Blocks T-8, T-40.
+  NV-3  supertest works with the Express 4 app under Jest ESM (import form). Task T-2. Blocks T-30, T-31.
+  NV-4  Express 4 does not forward async rejections; which route forms router-level wrapping can cover (get, post, all,
+        route(), arrays, error-arity middleware); installed 4.x release. Task T-3. Blocks T-12, T-21 (DEC-1).
+  NV-5  Node 22: unhandled rejection ends the process by default; order and effect of unhandledRejection and
+        uncaughtException listeners; exit code. Task T-3. Blocks T-24.
+  NV-6  body-parser error properties (type, status/statusCode) for malformed JSON, oversized body, and one other 4xx
+        (for example unsupported charset); the default body size limit. Task T-3. Blocks T-18, T-30.
+  NV-7  Main-guard form for server.js on Windows and Linux; import.meta.main availability. Task T-3. Blocks T-24.
+  NV-8  Shutdown: server.close semantics, closing idle and all connections after SHUTDOWN_TIMEOUT_MS (Node 22 API),
+        timer unref. Task T-3. Blocks T-24.
+  NV-9  Ajv: ESM import form; coerceTypes fixed per instance; strict plus allErrors; additionalProperties false; error
+        objects carry no input values. Task T-4. Blocks T-13, T-15, T-16.
+  NV-10 pino-http: how req.url is serialized (query string present or not), custom serializer needed; redaction paths;
+        genReqId; header set. Task T-4. Blocks T-19, T-14.
+  NV-11 dotenv: API to parse a .env WITHOUT mutating process.env; real env wins over .env. Task T-4. Blocks T-15.
+  NV-12 Playwright TS config under root "type": "module" (R-10): only a type-check (tsc --noEmit) is possible without
+        running Playwright; loading the config at run time stays Not verified until permission (T-38). Task T-2, T-38.
+  NV-13 Jenkinsfile syntax, NodeJS tool provides Node 22, junit step paths: cannot be run (no Jenkins access). Verified
+        only by review and a local emulation of the Node version check. Task T-40; real run T-41.
+  NV-14 Library versions: none verified; pinned in T-8 from the spike results. Task T-2 and T-8.
+
+======================================================================================================
+4. TASK LIST (dependency order)
+======================================================================================================
+4.1 Summary table
+ID   | Title                                                     | Area       | Pri | Size | Wave | Depends on
+-----|-----------------------------------------------------------|------------|-----|------|------|---------------------------
+T-1  | Rotate Jira token, env reference in .mcp.json (OWNER)     | root       | P0  | S    | 0    | none (outside: token owner)
+T-2  | Spike A: tooling (Jest ESM, npm, versions, supertest, tsc)| spike      | P0  | M    | 0    | none
+T-3  | Spike B: Express 4 and Node 22 runtime behaviours         | spike      | P0  | M    | 0    | none
+T-4  | Spike C: Ajv, pino-http, dotenv                           | spike      | P0  | M    | 0    | none
+T-5  | Spike results gate (record, confirm PD, raise problems)   | docs       | P0  | S    | 1    | T-2, T-3, T-4
+T-6  | Root project files (package.json, .nvmrc, .gitignore, .env.example) | root | P0 | S | 0 | none
+T-7  | fixtures/spring/ skeleton (README, empty manifest)        | fixtures   | P0  | S    | 0    | none
+T-8  | Install and pin dependencies, lockfile                    | root       | P0  | S    | 2    | T-5, T-6
+T-9  | Jest and ESLint configuration, npm scripts                | root       | P0  | M    | 3    | T-8
+T-10 | errors/ (AppError family, codes)                          | src        | P0  | S    | 1    | T-6 (DEC-4 default)
+T-11 | http/response envelope factory                            | src        | P0  | S    | 1    | T-6
+T-12 | middleware/async-handler                                  | src        | P0  | S    | 2    | T-5, T-6
+T-13 | validation/ Ajv factory (two instances)                   | src        | P0  | S    | 3    | T-8
+T-14 | logger/ createLogger                                      | src        | P0  | S    | 3    | T-8
+T-15 | config/ (readEnvironment, loadConfig, schema, defaults)   | src        | P0  | M    | 4    | T-13 (DEC-3 default)
+T-16 | middleware/validate                                       | src        | P0  | S    | 4    | T-10, T-13
+T-17 | middleware/not-found                                      | src        | P0  | S    | 2    | T-10
+T-18 | middleware/error-handler                                  | src        | P0  | M    | 2    | T-10, T-11, T-5
+T-19 | middleware/request-context (+ pino-http)                  | src        | P0  | M    | 4    | T-14
+T-20 | controllers/health.controller                             | src        | P0  | S    | 2    | T-11
+T-21 | routes/ registry, router factory, health router           | src        | P0  | M    | 5    | T-12, T-15, T-16, T-20 (DEC-1)
+T-22 | app.js createApp(options)                                 | src        | P0  | M    | 6    | T-17, T-18, T-19, T-21 (DEC-1)
+T-23 | server.js start(options) export                           | src        | P0  | M    | 7    | T-22, T-15, T-14
+T-24 | server.js process entry (env, guard, signals, handlers)   | src        | P0  | M    | 8    | T-23
+T-25 | Unit tests: errors and response                           | tests      | P0  | S    | 4    | T-9, T-10, T-11
+T-26 | Unit tests: async-handler, not-found, error-handler       | tests      | P0  | M    | 4    | T-9, T-12, T-17, T-18
+T-27 | Unit tests: Ajv factory and validate middleware           | tests      | P0  | M    | 5    | T-9, T-13, T-16
+T-28 | Unit tests: config (AC-5)                                 | tests      | P0  | M    | 5    | T-9, T-15
+T-29 | Unit tests: logger redaction and request-context          | tests      | P0  | M    | 5    | T-9, T-14, T-19
+T-30 | Integration tests: routing and error paths                | tests      | P0  | L    | 7    | T-9, T-22
+T-31 | Integration tests: validation, logging, envelope consistency | tests   | P0  | M    | 7    | T-9, T-22
+T-32 | Integration test: server-start (AC-1)                     | tests      | P0  | S    | 8    | T-9, T-23
+T-33 | Manual check of the server.js process entry part          | manual     | P0  | S    | 9    | T-24
+T-34 | Contract harness and its unit tests                       | tests      | P0  | M    | 4    | T-9, T-7, T-11
+T-35 | BLOCKED: run contract check with user-supplied samples    | fixtures   | P1  | M    | blocked | T-34, UD-3
+T-36 | Playwright project: tsconfig, config, root script (written) | playwright | P1 | S   | 3    | T-8
+T-37 | Playwright specs: health and unknown route (written, type-checked) | playwright | P1 | S | 4 | T-36, T-11
+T-38 | GATED: run Playwright suite                               | playwright | P1  | S    | gated | T-37, T-24, UD-5
+T-39 | GATED: enable the Jenkins Playwright stage                | CI         | P1  | S    | gated | T-38, T-40, UD-5
+T-40 | Jenkinsfile (declarative, placeholder tool, Playwright off)| CI        | P0  | M    | 4    | T-9
+T-41 | BLOCKED: real tool name and first Jenkins run             | CI         | P1  | M    | blocked | T-40, UD-4
+T-42 | README                                                    | docs       | P0  | M    | 9    | T-21, T-24, T-7, T-36, T-40
+T-43 | Full verification and AC evidence run                     | verify     | P0  | M    | 10   | T-25..T-34, T-40, T-42
+T-44 | Approval handoff and commit gate (human)                  | human      | P0  | S    | 11   | T-43, T-1
+T-45 | Regenerate the three PNG diagrams (human)                 | docs       | P2  | S    | 0    | none
+Count: 45 tasks = 38 P0, 6 P1 (T-35, T-36, T-37, T-38, T-39, T-41), 1 P2 (T-45). Waves 0 to 11 plus 3 tasks outside the waves
+(blocked or gated: T-35, T-38, T-39, T-41 wait for outside input; counted in section 5).
+Every task also has these implicit completion conditions: npm run lint exits 0 for the files it adds, and every test it
+adds passes (when T-9 exists), with no fixed sleeps and no network access.
+
+4.2 Task details. Fields: component, area, description, expected outcome, satisfies, tests, definition of done (DoD).
+
+---- Stage 0: security gate, spikes, skeleton (waves 0 and 1)
+T-1  Rotate the Jira token and replace the literal in .mcp.json with an environment variable reference   [P0, S, wave 0]
+     Component: .mcp.json (Q10, DR-1, R-6). Area: root. OWNER: the token owner (only the owner can rotate it).
+     Description: the owner rotates (revokes) the Jira API token and edits .mcp.json so it holds an environment variable
+       reference instead of a literal; the new token lives only in the owner's environment. Nobody pastes the value into
+       chat, a file or a log. Whether the mcp-atlassian server accepts a variable reference in .mcp.json is Not verified.
+     Expected outcome: no literal credential in the working copy of .mcp.json; the old token no longer works.
+     Satisfies: Q10, NFR-5, D-1. Depends on: none (outside input: the token owner). Blocked by: UD-1, DEC-2.
+     Tests: a read-only, non-revealing pattern count on .mcp.json (credential-like key with a literal value) reports 0;
+       the count only, never the value.
+     DoD: the owner confirms in chat that the old token is revoked and the new one is only in the environment; the
+       pattern count is 0. Planner status today: NOT done, not claimed as done. Note 2.2: the old value may be in the pushed
+       commit, so revocation matters more than the file edit; history rewrite is DEC-2 (not planned).
+
+T-2  Spike A: tooling verification in a scratch folder outside the repository                          [P0, M, wave 0]
+     Component: tooling. Area: spike (throw-away, not committed). Needs npm registry access (if none: BLOCKED, report).
+     Description: in an OS temp folder create a minimal ESM project and check NV-1, NV-2, NV-3, NV-12 (type-check only),
+       NV-14: (a) Jest runs with node --experimental-vm-modules <jest bin> on this Windows workstation and the same
+       command form is valid on Linux; @jest/globals import; (b) roots/testMatch limited to tests/, with a
+       playwright/x.spec.ts present, node ... --listTests lists tests/ files only; (c) supertest imported in an ESM test
+       against an Express 4 app; (d) npm ci with an engines mismatch warns or fails; (e) installing @playwright/test does
+       not download browsers; tsc --noEmit -p works for a TS file under playwright/ with a root "type": "module"
+       (NO Playwright command is run); (f) the current versions installable for Node 22 and Express 4.x: jest, jest-junit,
+       supertest, eslint (flat config), @eslint/js, globals, typescript, @playwright/test, @types/node, pino-pretty.
+     Expected outcome: a written result per check (works, works with change X, does not work) with the exact command.
+     Satisfies: R-9, R-10 (partly), DR-2, DR-12, DR-14. Tests: the checks themselves. Depends on: none.
+     DoD: each of NV-1, NV-2, NV-3, NV-12 (type-check part), NV-14 has a recorded result with the command and its exit code
+       in the T-5 log; no file created in the repository; no Playwright command run.
+
+T-3  Spike B: Express 4 and Node 22 runtime behaviours in a scratch folder                           [P0, M, wave 0]
+     Component: runtime. Area: spike. Description: check NV-4 to NV-8: (a) Express 4 with an async handler that rejects:
+       request hangs or the process gets an unhandled rejection (installed 4.x release recorded); (b) a router factory that
+       wraps handlers works for router.get, post, all, route().get().post(), handler arrays, and a wrapped error-arity
+       middleware is NOT broken by wrapping (arity matters in Express); (c) Node 22 default for an unhandled rejection and
+       what an unhandledRejection listener plus process.exit(1) does with a pending log write; (d) body-parser error objects
+       for malformed JSON, oversized body, unsupported charset: type and status property names and values, and the default
+       size limit; (e) main-guard form (PD-2) when the file is run directly, imported, and run through npm start, on
+       Windows (and the reasoning for Linux); import.meta.main availability; (f) graceful close: server.close plus closing
+       idle and all connections after a timeout; a timer that does not keep the process alive.
+     Expected outcome: written results that fix the router-wrapping feasibility (feeds DEC-1), the error-mapping
+       properties, the main-guard form and the shutdown API choice.
+     Satisfies: ADR-2, R-3, R-12, DR-7, DR-8, DR-9, DR-11, DR-16. Depends on: none.
+     DoD: NV-4 to NV-8 each have a result with a runnable snippet outcome and the Express and Node versions used,
+       recorded in the T-5 log; nothing is written to the repository.
+
+T-4  Spike C: Ajv, pino-http and dotenv in a scratch folder                                          [P0, M, wave 0]
+     Component: libraries. Area: spike. Description: check NV-9 to NV-11: (a) Ajv ESM import form; two instances from one
+       factory, one with coerceTypes and one without; strict true with allErrors true; additionalProperties false rejects
+       unknown keys; coercion turns "3000" into a number only on the coercing instance; the error objects contain no input
+       values with default options; (b) pino-http logs req.url with the query string by default? a serializer that keeps the
+       pathname only; redact paths for authorization, cookie, set-cookie and the PD-9 field names; genReqId with
+       crypto.randomUUID; pino writing to an injected stream; (c) dotenv parse without touching process.env and precedence
+       real env over .env.
+     Expected outcome: written results and the exact option set to use.
+     Satisfies: ADR-3, ADR-6, ADR-7, DR-4, DR-17, DR-19. Depends on: none.
+     DoD: NV-9, NV-10, NV-11 each recorded with the library versions and an observed output (a captured log line for NV-10
+       showing no query string and a redacted fake secret); nothing is written to the repository.
+
+T-5  Spike results gate                                                                              [P0, S, wave 1]
+     Component: this plan. Area: docs. Description: append the NV-1 to NV-14 results to a "Verification log" section of this
+       plan file (update, not a new file); confirm or amend PD-1 to PD-9; if a result contradicts the architecture (for
+       example an engines or body-parser property assumption) STOP and send the contradiction to the caller as a question;
+       do not edit the architecture. Also state whether Option A of DEC-1 is feasible per NV-4.
+     Expected outcome: every dependent task has a confirmed or amended technical basis.
+     Satisfies: all Not-verified items of the review section 9. Depends on: T-2, T-3, T-4.
+     DoD: the log section exists with one line per NV item (result and command) and a line for each PD (confirmed or
+       changed); the caller has been told about every contradiction.
+
+T-6  Root project files                                                                              [P0, S, wave 0]
+     Component: Project files (root). Area: root. Description: package.json with "type": "module", "engines": node 22,
+       name, private true, no dependency versions yet (T-8) and no scripts that need tools yet (T-9); .nvmrc containing 22;
+       .gitignore with .env, node_modules, reports/, playwright-report/, test-results/ (and NOT .mcp.json, which is already
+       tracked); .env.example with variable NAMES only: NODE_ENV, PORT, HOST, LOG_LEVEL, API_PREFIX, SHUTDOWN_TIMEOUT_MS,
+       BASE_URL (no values).
+     Expected outcome: a root that Node 22 and npm accept as an ES module project.
+     Satisfies: FR-1, FR-2, NFR-2, NFR-5, ADR-6; architecture "Project files (root)". Depends on: none.
+     Tests: node -e "JSON.parse(require('fs').readFileSync('package.json'))" exits 0; git check-ignore .env reports it
+       ignored; grep of .env.example for "=" followed by a value finds none.
+     DoD: the three checks above pass; package.json has exactly one copy in the repository (no playwright/package.json).
+
+T-7  fixtures/spring/ skeleton                                                                       [P0, S, wave 0]
+     Component: fixtures/spring/. Area: fixtures. Description: README.md (how to add samples: raw success and error bodies as
+       .json under success/ and error/, entry per file in manifest.json with method, path, status; sanitization rule: no
+       tokens, credentials or personal data), manifest.json per PD-5 with an empty entries array, success/.gitkeep and
+       error/.gitkeep. NO sample content is created.
+     Expected outcome: the place and the rules for the user's samples exist; nothing invented.
+     Satisfies: FR-9, AC-8, ADR-5, R-2. Depends on: none. Tests: manifest.json parses and has entries = [].
+     DoD: the folder holds only the README, the manifest, and two .gitkeep files; the manifest check passes.
+
+---- Stage 1: install, tooling, first modules (waves 2 and 3, plus the pure modules of waves 1 and 2)
+T-8  Install and pin dependencies, lockfile                                                          [P0, S, wave 2]
+     Component: package.json. Area: root. Description: install runtime deps (express 4.x, pino, pino-http, ajv, dotenv) and
+       dev deps (jest, supertest, jest-junit, eslint, @eslint/js, globals, pino-pretty, @playwright/test, typescript,
+       @types/node) at the versions confirmed in T-5; commit nothing; the lockfile is part of the repository; no browser
+       download.
+     Expected outcome: reproducible installs. Satisfies: FR-1, FR-11, NFR-2. Depends on: T-5, T-6.
+     Tests: npm ci exits 0 from a clean node_modules; node -p process.versions.node major is 22.
+     DoD: npm ci exits 0 twice in a row; express resolves to a 4.x version (npm ls express); no other package.json exists.
+
+T-9  Jest and ESLint configuration, npm scripts                                                      [P0, M, wave 3]
+     Component: jest.config.js, eslint.config.js, scripts. Area: root. Description: jest.config.js (ESM through "type":
+       "module", node environment, roots and testMatch = tests/ only, junit reporter option for CI); eslint.config.js (flat,
+       sourceType module, ignores playwright/, node globals, no-console for src/); scripts per PD-1 (start, lint, test,
+       test:ci, test:api); test must not include Playwright.
+     Expected outcome: npm run lint and npm test work on Windows and Linux command forms.
+     Satisfies: FR-11, NFR-1, NFR-8, DR-2, DR-12. Depends on: T-8 (and the T-5 confirmed form).
+     Tests: with a temporary tests/x.test.js and playwright/y.spec.ts (both deleted afterwards) run the test script with
+       --listTests: only tests/x.test.js is listed; npm run lint exits 0; npm run test:api is NOT run.
+     DoD: both checks pass on this workstation; the temporary files are removed; the exact script text is recorded in T-5 log.
+
+T-10 errors/ module                                                                                  [P0, S, wave 1]
+     Component: errors/. Area: src. Description: app-error.js (AppError with httpStatus, code, safe message, optional
+       details), http-errors.js (ValidationError 400, NotFoundError 404), error-codes.js (the six codes of 3.2; the three extra
+       codes use the proposed default, DEC-4). Relative imports with the .js extension; no Express import.
+     Expected outcome: a typed error family. Satisfies: FR-5, NFR-7, AC-4. Depends on: T-6. Assumes DEC-4 default.
+     Tests: covered by T-25. DoD: files exist, lint clean, exports match the names used in T-16 to T-18 (reviewed).
+
+T-11 http/response envelope factory                                                                  [P0, S, wave 1]
+     Component: http/response. Area: src. Description: createEnvelope({ now }) returning success(data, requestId) and
+       error(code, message, details, requestId) as PURE body builders (never write to res), provisional shape of ADR-4
+       (success true/false, data or error {code, message, details}, meta {requestId, timestamp}); a code comment and the
+       README mark it PROVISIONAL until Spring samples arrive; default clock = system time.
+     Expected outcome: the one place that builds bodies. Satisfies: FR-8, AC-7, ADR-4. Depends on: T-6. Tests: T-25.
+     DoD: lint clean; no import of res or request objects; reviewed against ADR-4 text.
+
+T-12 middleware/async-handler                                                                        [P0, S, wave 2]
+     Component: middleware/. Area: src. Description: the wrapper function that forwards a rejected promise and a sync throw
+       to next(err); keeps handler arity semantics as T-3 found. Shape only; WHO applies it is DEC-1 (T-21).
+     Expected outcome: the mandatory Express 4 wrapper. Satisfies: FR-5, NFR-7, ADR-2, R-3. Depends on: T-5, T-6.
+     Blocked by: DEC-1 for the final export shape (default Option A needs nothing more here). Tests: T-26.
+     DoD: lint clean; the T-3 result for error-arity middleware is reflected (documented in the file comment).
+
+T-13 validation/ Ajv factory                                                                         [P0, S, wave 3]
+     Component: validation/. Area: src. Description: ajv.js createAjv(options) building TWO instances from one factory: a
+       coercing one (env config, query, params) and a strict non-coercing one (request body), strict mode and allErrors per
+       T-4; ajv-formats NOT added (no "format" keyword is used); common.js is NOT created until a schema needs it. No
+       validate() here.
+     Expected outcome: one factory, two instances. Satisfies: FR-6, FR-7, NFR-6, ADR-3, DR-4. Depends on: T-8 (T-5 result).
+     Tests: T-27. DoD: lint clean; coercion differs between the two instances (proved in T-27).
+
+T-14 logger/ createLogger                                                                            [P0, S, wave 3]
+     Component: logger/. Area: src. Description: createLogger({ level, pretty, stream }): pino with JSON output, redaction per
+       PD-9, pino-pretty only when pretty is true (development), injectable destination stream; imports nothing from config/.
+     Expected outcome: a logger tests can capture. Satisfies: FR-10, NFR-3, AC-9, ADR-7, DR-19. Depends on: T-8 (T-5 result).
+     Tests: T-29. DoD: lint clean; no console.* use; pino-pretty is not imported in production code paths.
+
+T-15 config/                                                                                         [P0, M, wave 4]
+     Component: config/. Area: src. Description: index.js with readEnvironment() (process.env, plus the git-ignored .env via
+       dotenv parse when NODE_ENV, default development, is development or test; used ONLY by server.js) and PURE
+       loadConfig(env) (defaults of 3.2, validation with the coercing instance, frozen result including API_PREFIX,
+       ConfigError carrying key NAMES only, never values); schema.js (JSON Schema for env); environments.js (per-environment
+       defaults, i.e. LOG_LEVEL). Never reads process.env or .env inside loadConfig. Assumes DEC-3 defaults.
+     Expected outcome: AC-5 is testable with two explicit env objects. Satisfies: FR-7, NFR-2, NFR-5, AC-5, ADR-6, DR-5.
+     Depends on: T-13 (T-5 for NV-11). Tests: T-28.
+     DoD: lint clean; grep shows process.env only in config/index.js (readEnvironment) and server.js.
+
+T-16 middleware/validate                                                                             [P0, S, wave 4]
+     Component: middleware/. Area: src. Description: validate(schemas) middleware, the SOLE owner of the validate() contract:
+       checks body (strict instance), query and params (coercing instance); on failure throws ValidationError with PD-7
+       details and the handler is not executed; no input values echoed.
+     Expected outcome: Handlers receive only validated input. Satisfies: FR-6, NFR-6, AC-6, ADR-3. Depends on: T-10, T-13.
+     Tests: T-27, T-31. DoD: lint clean; no response is written by the middleware itself.
+
+T-17 middleware/not-found                                                                            [P0, S, wave 2]
+     Description: throws NotFoundError for any request no router matched. Satisfies: FR-5, AC-4. Depends on: T-10. Tests: T-26.
+     Component: middleware/. Area: src. DoD: lint clean; contains no response formatting.
+
+T-18 middleware/error-handler                                                                        [P0, M, wave 2]
+     Component: middleware/. Area: src. Description: central error handler (four-argument) built with an injected logger and
+       envelope factory: mapping order AppError -> its status and code; body-parser malformed JSON -> 400 MALFORMED_JSON; too
+       large -> 413 PAYLOAD_TOO_LARGE; any other 4xx -> that status with CLIENT_ERROR and a generic safe message; everything
+       else -> 500 INTERNAL_ERROR; warn for 4xx, error with stack for 5xx (stack only in the log); builds the body with
+       http/response and sends it; if headers are already sent or the mapping or factory fails: log, then next(err) (nothing
+       written twice). Uses the property names confirmed in T-3 (NV-6).
+     Expected outcome: the only place that turns errors into responses. Satisfies: FR-5, FR-8, NFR-7, AC-4, AC-7, AC-9, DR-7.
+     Depends on: T-10, T-11, T-5. Tests: T-26, T-30. DoD: lint clean; no stack or input value appears in any body (T-26).
+
+T-19 middleware/request-context + pino-http                                                          [P0, M, wave 4]
+     Component: middleware/. Area: src. Description: assigns the request id (PD-3), sets it on the request and as response
+       header, pino-http writes ONE structured line per request (method, path WITHOUT query string, status, duration, request
+       id) through the injected logger; query values and bodies are never logged; custom request serializer if T-4 says the
+       default logs the query. First in the chain so body-parser errors carry a request id.
+     Expected outcome: AC-9 logging. Satisfies: FR-4, FR-6 (log side), FR-10, NFR-3, AC-3, AC-9, ADR-7, DR-17.
+     Depends on: T-14 (T-5 for NV-10). Tests: T-29, T-31. DoD: lint clean; a captured line has no query string (T-29).
+
+T-20 controllers/health.controller                                                                   [P0, S, wave 2]
+     Component: controllers/. Area: src. Description: builds success({ status: "ok" }, requestId) (PD-4) with the factory and
+       sends it with 200 JSON via res. Plain async or sync function; no envelope formatting by hand.
+     Expected outcome: the one controller. Satisfies: FR-3, FR-4, AC-3. Depends on: T-11. Tests: T-30. DoD: lint clean.
+
+T-21 routes/ registry, router factory, health router                                                 [P0, M, wave 5]
+     Component: routes/. Area: src. Blocked by: DEC-1 (planned against Option A). Description: index.js registry mounting
+       feature routers and createApp extraRouters under config.apiPrefix; the router factory (wrapping handlers with
+       async-handler.js) and the marker guard (3.1 Option A); health.routes.js: GET /health with validate() on an empty schema
+       set to prove the path -> validate -> controller wiring.
+     Expected outcome: GET /api/v1/health reachable; every router wrapped by construction.
+     Satisfies: FR-3, FR-5, NFR-7, AC-3, ADR-1, ADR-2, DR-11. Depends on: T-12, T-15, T-16, T-20. Tests: T-30 (factory per route
+       form and the probe tests). DoD: lint clean; a plain express.Router() passed as an extra router makes createApp throw (T-30).
+
+T-22 app.js createApp(options)                                                                       [P0, M, wave 6]
+     Component: app.js. Area: src. Blocked by: DEC-1 (mount point). Description: assemble in the fixed order: request-context,
+       express.json (defaults, no explicit limit), routes registry (incl. extraRouters inside the prefix per Option A),
+       not-found, error handler. Accepts { config, logger, extraRouters }; never calls listen(), never reads process.env, no
+       helmet or CORS.
+     Expected outcome: an app testable without a port. Satisfies: FR-1, FR-2, FR-3, FR-4, AC-1, AC-2, ADR-1.
+     Depends on: T-17, T-18, T-19, T-21. Tests: T-30, T-31.
+     DoD: lint clean; supertest GET /api/v1/health returns 200 (first smoke inside T-30).
+
+T-23 server.js start(options) export                                                                 [P0, M, wave 7]
+     Component: server.js. Area: src. Description: export start({ config, logger }): createApp, listen on config port and host
+       (0 = ephemeral), resolve with the bound port and an awaited close function that stops accepting and closes connections
+       (API per NV-8); registers NO process-level handler.
+     Expected outcome: a testable lifecycle seam. Satisfies: FR-1, FR-7, NFR-7, AC-1, ADR-8, DR-9. Depends on: T-22, T-15, T-14.
+     Tests: T-32. DoD: lint clean; importing server.js does not start a listener (T-32).
+
+T-24 server.js process entry part                                                                    [P0, M, wave 8]
+     Component: server.js. Area: src. Description: main guard (PD-2); readEnvironment, loadConfig; on ConfigError write the
+       PD-6 stderr line with process.stderr.write and exit 1; build the logger from plain config values; call start; SIGTERM
+       and SIGINT graceful shutdown bounded by SHUTDOWN_TIMEOUT_MS (then force close, exit 1); register unhandledRejection and
+       uncaughtException handlers that log then exit 1 (PD-8), only here and not inside start().
+     Expected outcome: a runnable process. Satisfies: FR-1, FR-7, NFR-7, AC-1, AC-5, ADR-8, DR-3, DR-8, DR-16.
+     Depends on: T-23. Tests: T-33 (manual; not run by Jest, per ADR-8). DoD: lint clean; npm start works on this workstation (T-33).
+
+---- Unit and integration testing tasks (own tasks, after the code they test; tool: Jest ESM, supertest, injected stream and clock)
+T-25 Unit tests: errors and response                                                                 [P0, S, wave 4]
+     Cases: AppError fields; ValidationError 400 VALIDATION_ERROR; NotFoundError 404 NOT_FOUND; the six codes and statuses;
+       success() and error() bodies with an injected clock: key set, success flag, meta.requestId, meta.timestamp from the
+       injected clock, no stack field. Covers AC-7 (structure), AC-4 (types). Depends on: T-9, T-10, T-11.
+     DoD: tests pass; npm test exit 0; each exported function of both modules is hit by at least one test (coverage report
+       not a threshold; reviewed by listing the exports).
+
+T-26 Unit tests: async-handler, not-found, error-handler                                             [P0, M, wave 4]
+     Cases: async-handler forwards a rejected promise and a sync throw to next(err); not-found throws NotFoundError; error-handler mapping table: AppError, malformed
+       JSON, too large, other 4xx (CLIENT_ERROR, status kept, no input echoed), unknown error -> 500 INTERNAL_ERROR with no
+       stack in the body and the stack in the log (fake logger); headers-already-sent -> next(err), nothing written;
+       factory-throws -> logged then next(err). Covers NFR-7, AC-4, AC-9 (error log). Depends on: T-9, T-12, T-17, T-18.
+     DoD: every row of the mapping table has a passing test; tests pass; npm test exit 0.
+
+T-27 Unit tests: Ajv factory and validate middleware                                                 [P0, M, wave 5]
+     Cases: coercing instance converts "3000" to a number, strict instance rejects the same value in a body; unknown keys
+       rejected by additionalProperties false; allErrors reports every problem; error details carry path, keyword, message and
+       no input value; validate() throws ValidationError and calls no handler; query and params coerced. Covers FR-6, NFR-6,
+       AC-6. Depends on: T-9, T-13, T-16.
+     DoD: tests pass; a test asserts the handler spy has zero calls on invalid input.
+
+T-28 Unit tests: config (AC-5)                                                                       [P0, M, wave 5]
+     Cases: loadConfig with two different explicit env objects (NODE_ENV development versus production) returns different
+       LOG_LEVEL and pretty settings; defaults of 3.2 with an empty env; coercion of PORT and SHUTDOWN_TIMEOUT_MS strings; each
+       invalid value throws ConfigError whose keys contain the key name and whose message and properties contain no value
+       (assert with a fake secret value in the invalid input); result is frozen; tests never call readEnvironment() and never
+       read a .env; readEnvironment tested only with an injected source if T-15 exposes one, otherwise not unit-tested
+       (decide in T-15; record it). Covers FR-7, AC-5, NFR-5. Depends on: T-9, T-15.
+     DoD: tests pass; running the suite with a .env file present in the repository root gives the same result (checked once).
+
+T-29 Unit tests: logger redaction and request-context                                                [P0, M, wave 5]
+     Cases: createLogger writes to an injected stream; a fake secret in authorization, cookie, set-cookie and each PD-9 field
+       is absent from the captured line; request-context sets the id header and the request id; one log line per request with
+       the path WITHOUT a query string and no query values; bodies not logged. Covers FR-10, NFR-3, AC-9. Depends on: T-9, T-14, T-19.
+     DoD: tests pass; the fake secret string does not occur in the captured output (asserted).
+
+T-30 Integration tests: routing and error paths (in-process, createApp + supertest)                  [P0, L, wave 7]
+     Cases: router factory (Option A, unit-level cases placed in tests/unit/routes): wraps get, post, all, route() chains and
+       handler arrays, per the T-3 result; GET /api/v1/health -> 200 envelope with the request id header (AC-3); unknown route -> 404 NOT_FOUND envelope
+       (AC-4); malformed JSON -> 400 MALFORMED_JSON; oversized body -> 413 PAYLOAD_TOO_LARGE; one other 4xx (per T-3) ->
+       CLIENT_ERROR with status kept; a probe router through extraRouters with a sync throw -> 500 INTERNAL_ERROR; with an
+       async rejection -> 500 INTERNAL_ERROR (proves the wrapper, NFR-7); a plain express.Router() as an extra router makes
+       createApp throw (Option A); probe mounted under /api/v1 and before not-found; no stack text in any body; Playwright specs
+       not collected. Depends on: T-9, T-22 (T-3 properties).
+     DoD: tests pass; a mutation check done once: removing the wrapper from the factory makes the async test fail.
+
+T-31 Integration tests: validation, logging, envelope consistency                                    [P0, M, wave 7]
+     Cases: probe route with a schema: invalid body, query, params -> 400 VALIDATION_ERROR and the probe handler spy has zero
+       calls (AC-6); valid input reaches the handler; query coerced, body not coerced; every response seen in T-30 and T-31
+       (success and each error) has the same top-level key set (AC-7, structure only); captured log lines contain no fake
+       secret sent in an Authorization header and a query string (AC-9). Depends on: T-9, T-22.
+     DoD: tests pass; the AC-6 test asserts handler-not-called explicitly.
+
+T-32 Integration test: server-start (AC-1)                                                           [P0, S, wave 8]
+     Cases: start() with a config from loadConfig({ PORT: "0", ... }) listens on an ephemeral port, one HTTP request to
+       /api/v1/health on that port returns 200, the awaited close resolves, importing the module alone opens no port,
+       process listener counts for unhandledRejection and uncaughtException are unchanged by start(). No fixed sleeps.
+       Depends on: T-9, T-23. DoD: test passes three runs in a row; no open handle reported by Jest.
+
+T-33 Manual check of the process entry part (until Playwright is allowed; ADR-8)                      [P0, S, wave 9]
+     Method (commands recorded with exit codes): (a) npm start with valid env: listens, GET /api/v1/health returns 200;
+       SIGINT or Ctrl+C: graceful exit 0. (b) PORT=abc: ONE stderr line, key names only, no value, exit code 1; no logger line.
+       (c) a temporary throw of an unhandled rejection (local scratch edit, reverted): logged then exit 1. (d) clean checkout
+       without a .env starts (AC-1). Depends on: T-24. Tests: manual; evidence copied into the T-43 report.
+     DoD: (a) to (d) each recorded as pass or fail with the command; the scratch edit of (c) is reverted (git status clean).
+
+---- Fixtures, Playwright, Jenkins, README, verification
+T-34 Contract harness and its unit tests                                                             [P0, M, wave 4]
+     Component: tests/contract/. Area: tests. Description: spring-fixtures.test.js plus a shape utility implementing 6.3 Use
+       (b): kind from folder, method, path and status from the manifest; compare top-level KEY SET and JSON TYPE of each
+       top-level value of the factory body of the same kind with the fixture; any difference fails; malformed manifest, an
+       entry pointing to a missing file, or a fixture that is not valid JSON fails; EMPTY manifest -> tests reported SKIPPED with
+       a reason (not passed). The harness takes a base folder so its own tests use synthetic data in the OS temp folder (PD-10).
+     Expected outcome: AC-8 harness ready; skipped today. Satisfies: FR-9, AC-8, ADR-5, DR-10. Depends on: T-9, T-7, T-11.
+     Tests: utility tests for equal shapes, differing key set, differing type, malformed manifest, missing file, invalid JSON,
+       empty manifest -> skipped. DoD: all utility tests pass; with the real (empty) manifest the run reports skipped with the
+       reason text, never passed; no file added under fixtures/spring/.
+
+T-35 BLOCKED: run the contract check with the user's samples                                         [P1, M, blocked]
+     Blocked by: UD-3 (user supplies sanitized raw Spring success and error JSON bodies and fills the manifest).
+     Description: review the files for secrets and personal data before any commit (R-2); run the harness: it must now RUN
+       (not skip); if the top-level structure differs, adjust http/response and its tests (6.3 Use (a)); if the Spring shape
+       needs other request data, the factory arguments and its two call sites change (re-plan, tell the human).
+     Satisfies: FR-8, FR-9, AC-7, AC-8. Depends on: T-34.
+     DoD: the harness reports passed (not skipped) for every manifest entry; the R-2 review is recorded; npm test exit 0.
+
+T-36 Playwright project files (written, not run)                                                     [P1, S, wave 3]
+     Component: playwright/. Area: playwright. GATED for running. Description: playwright/tsconfig.json,
+       playwright/playwright.config.ts (baseURL from BASE_URL; request fixture only, no browser; no webServer because who
+       starts the app is DEFERRED; junit reporter), root script test:api. No own package.json.
+     Satisfies: FR-11, ADR-8, OQ-6. Depends on: T-8. Tests: npx tsc --noEmit -p playwright/tsconfig.json exits 0 (a type-check,
+       NOT a Playwright run). DoD: type-check exit 0; npm test still ignores playwright/ (T-9 check repeated).
+
+T-37 Playwright specs (written, type-checked, not run)                                               [P1, S, wave 4]
+     Description: tests/health.spec.ts (GET /api/v1/health: 200 and the envelope key set) and tests/errors.spec.ts (unknown
+       route returns the standard error envelope 404 NOT_FOUND); literal expectations only, no import from src/.
+     Satisfies: FR-11, AC-3, AC-4 (Playwright part), AC-10 (part), Q5. Depends on: T-36, T-11 (envelope shape).
+     DoD: tsc --noEmit exit 0; no Playwright command was run; the spec files contain no secrets.
+
+T-38 GATED: run the Playwright suite                                                                 [P1, S, gated]
+     Blocked by: UD-5 (explicit user permission; who starts the app). Description: start the app as the user decides, set
+       BASE_URL, run npm run test:api, collect the junit report; verifies NV-12 (config loads under "type": "module").
+     DoD: only after permission: suite exits 0 three runs in a row; permission wording recorded in the report. Until then:
+       NOT RUN, and no command that launches Playwright is executed by anyone acting on this plan.
+
+T-39 GATED: enable the Jenkins Playwright stage                                                      [P1, S, gated]
+     Blocked by: UD-5, T-38, T-40. Description: only on the user's permission, run the pipeline with RUN_PLAYWRIGHT=true
+       or change the default as the user instructs. DoD: the stage runs on Jenkins and passes; recorded with the permission.
+
+T-40 Jenkinsfile                                                                                     [P0, M, wave 4]
+     Component: Jenkinsfile. Area: CI. Description: declarative pipeline; NodeJS plugin tool with the clearly marked
+       placeholder NODEJS_22_TOOL_NAME_PLACEHOLDER; boolean parameter RUN_PLAYWRIGHT default false; stages: checkout, Node
+       version (print node --version, FAIL if the major is not 22), install (npm ci), lint, Jest (npm run test:ci, junit), Playwright
+       (when RUN_PLAYWRIGHT is true), publish reports (junit step, post always); no deploy stage; no secrets; shell step kind
+       per DEC-5 (default sh).
+     Satisfies: FR-12, NFR-2, NFR-4, AC-11, ADR-9, DR-14. Depends on: T-9 (scripts), T-8. Blocked partly by: UD-4 (real name).
+     Tests: review checklist against ADR-9 (each stage present, parameter default false, no deploy, no credential string,
+       placeholder name present); the Node major check command run locally with node 22 (exit 0) and with a simulated other
+       major (exit non-zero) using a variable instead of the real node. Jenkinsfile syntax: Not verified.
+     DoD: the checklist is fully ticked in the T-43 report; both local version-check runs behave as stated.
+
+T-41 BLOCKED: real tool name and first Jenkins run                                                   [P1, M, blocked]
+     Blocked by: UD-4 (tool name, Node version it provides, agent OS, repository checkout from the origin). Description: the
+       user supplies the name; replace the placeholder; run the pipeline with RUN_PLAYWRIGHT false.
+     DoD: the pipeline installs, lints, runs Jest, publishes the junit report, and the Node check passes on Jenkins (AC-11,
+       NFR-2, NFR-4 evidenced); the build link or log is recorded. Until then AC-11 stays PARTIAL.
+
+T-42 README                                                                                          [P0, M, wave 9]
+     Component: README.md. Area: docs. Description: layers and folders of src/ (one entry per folder), how to run (install,
+       start, lint, test, test:ci, test:api NOT run until permission), the config table of 3.2, how to add a route under /api/v1
+       including the DEC-1 wrapper rule, the envelope PROVISIONAL note, how to add Spring samples (link to fixtures README),
+       Playwright gate and the Jenkins placeholder, the manual check of T-33.
+     Satisfies: FR-2, NFR-1, AC-2. Depends on: T-21, T-24, T-7, T-36, T-40. DoD: every folder under src/ has a README entry
+       (checked by listing both); every command in it was run or is marked "Not verified"; no secrets.
+
+T-43 Full verification and AC evidence run                                                           [P0, M, wave 10]
+     Description: from a clean copy (fresh clone or clean folder, no .env): npm ci, npm run lint, npm test, each exit 0; run the
+       suite three times with the same result (determinism, NFR-8, AC-10 Jest part); grep src/ for console. and for fixed sleeps
+       (setTimeout used as a wait) in tests; confirm process.env only in config/ and server.js; confirm no playwright command was run;
+       confirm fixtures/spring/ holds no sample content; fill the AC evidence table (section 8) with commands and results; list
+       every remaining Not verified and every BLOCKED or GATED task.
+     Depends on: T-25 to T-34, T-40, T-42. DoD: report written with exit codes; AC-1 to AC-11 each marked verified, PARTIAL (with
+       the named blocker) or not verified.
+
+T-44 Approval handoff and commit gate (human)                                                        [P0, S, wave 11]
+     Description: the planner or implementer presents the change summary, assumptions, risks and the file list; the HUMAN approves
+       before ANY commit, push or PR (hooks enforce). Preconditions: T-43 done and T-1 confirmed by the token owner (UD-1). If T-1
+       is not confirmed, nothing is committed or pushed.
+     DoD: written human approval; the commit happens only after it.
+
+T-45 Regenerate the three PNG diagrams (human)                                                       [P2, S, wave 0]
+     Description: render architecture-component-diagram.png, data-flow-main-request.png, data-flow-error-path.png from the amended
+       Mermaid in architecture 3.1, 6.1, 6.2 (D-8); fix any Mermaid syntax error found while rendering. Blocks nothing.
+     DoD: the three files are newer than the last architecture amendment and match the text; the human confirms.
+
+======================================================================================================
+5. EXECUTION ORDER, WAVES, CRITICAL PATH
+======================================================================================================
+Order rule: dependency order first, then priority (P0 before P1 before P2). A wave = tasks with no dependency on each other
+(topological level); every task of a wave may run in parallel. A task may start as soon as its own dependencies are done.
+
+Wave | Tasks (parallel group)                                              | Why this wave
+-----|---------------------------------------------------------------------|-----------------------------------------------
+0    | T-1, T-2, T-3, T-4, T-6, T-7, T-45                                  | no dependencies; spikes and the token action first
+1    | T-5, T-10, T-11                                                     | T-5 needs the spikes; T-10 and T-11 need only T-6
+2    | T-8, T-12, T-17, T-18, T-20                                         | T-8 needs T-5 and T-6; modules need T-5 or T-10/T-11
+3    | T-9, T-13, T-14, T-36                                               | need the installed packages (T-8)
+4    | T-15, T-16, T-19, T-25, T-26, T-34, T-37, T-40                      | need T-9 (test and lint tooling) or T-13/T-14
+5    | T-21, T-27, T-28, T-29                                              | need T-15, T-16, T-19 outputs
+6    | T-22                                                                | app assembly needs T-17 to T-21
+7    | T-23, T-30, T-31                                                    | need createApp
+8    | T-24, T-32                                                          | need start()
+9    | T-33, T-42                                                          | need the process entry part, README needs all behaviour
+10   | T-43                                                                | full verification
+11   | T-44                                                                | human approval gate (also needs T-1)
+out  | T-35, T-38, T-39, T-41                                              | BLOCKED or GATED by outside input (section 6.2)
+Counts by wave: W0 7, W1 3, W2 5, W3 4, W4 8, W5 4, W6 1, W7 3, W8 2, W9 2, W10 1, W11 1 = 41; outside the waves 4; total 45.
+Counts by priority: P0 38, P1 6 (T-35, T-36, T-37, T-38, T-39, T-41), P2 1 (T-45).
+Test tasks: 5 unit (T-25 to T-29), 3 integration (T-30, T-31, T-32), 1 contract harness (T-34), 1 manual (T-33), 1 full run (T-43).
+
+Critical path (longest dependency chain, 12 tasks):
+  T-2 / T-3 / T-4 (spikes, in parallel) -> T-5 -> T-8 -> T-13 -> T-15 -> T-21 -> T-22 -> T-23 -> T-24 -> T-33 -> T-43 -> T-44
+  Shortening it: start the spikes first (wave 0). T-16 (validate) is on a parallel branch of equal length into T-21.
+  Outside the path but able to delay completion: T-1 (token owner; gates T-44), the Spring samples (T-35), the Jenkins tool name
+  (T-41), the Playwright permission (T-38, T-39), DEC-1 (gates T-21 and T-22).
+Dependency cycles: none found (every dependency points to a lower wave; checked task by task).
+
+======================================================================================================
+6. DEPENDENCIES AND BLOCKED TASKS
+======================================================================================================
+6.1 Dependency table (task, depends on, reason)
+Task  | Depends on          | Reason
+T-5   | T-2, T-3, T-4       | records the spike results
+T-8   | T-5, T-6            | versions come from the spikes; package.json must exist
+T-9   | T-8                 | needs jest, eslint installed
+T-10  | T-6                 | ESM project must exist
+T-11  | T-6                 | ESM project must exist
+T-12  | T-5, T-6            | Express 4 behaviour (NV-4)
+T-13  | T-8                 | needs ajv; T-5 result (NV-9)
+T-14  | T-8                 | needs pino; T-5 result (NV-10)
+T-15  | T-13                | uses the Ajv factory (coercing instance)
+T-16  | T-10, T-13          | throws ValidationError, uses both instances
+T-17  | T-10                | throws NotFoundError
+T-18  | T-10, T-11, T-5     | maps errors, builds bodies, uses body-parser properties (NV-6)
+T-19  | T-14                | uses the logger
+T-20  | T-11                | builds the success body
+T-21  | T-12, T-15, T-16, T-20 | wraps with async-handler, prefix from config, validate, controller (DEC-1)
+T-22  | T-17, T-18, T-19, T-21 | assembles the chain (DEC-1)
+T-23  | T-22, T-15, T-14    | creates the app from config and logger
+T-24  | T-23                | wraps start() with the process entry
+T-25  | T-9, T-10, T-11     | tests need the runner and the code
+T-26  | T-9, T-12, T-17, T-18 | same
+T-27  | T-9, T-13, T-16     | same
+T-28  | T-9, T-15           | same
+T-29  | T-9, T-14, T-19     | same
+T-30  | T-9, T-22           | in-process app tests
+T-31  | T-9, T-22           | same
+T-32  | T-9, T-23           | start() test
+T-33  | T-24                | manual check of the entry part
+T-34  | T-9, T-7, T-11      | harness compares the factory body with fixtures
+T-36  | T-8                 | needs @playwright/test and typescript
+T-37  | T-36, T-11          | config and the envelope shape
+T-40  | T-9, T-8            | uses the npm scripts
+T-42  | T-21, T-24, T-7, T-36, T-40 | documents the finished behaviour
+T-43  | T-25..T-34, T-40, T-42 | verifies everything
+T-44  | T-43, T-1           | human gate, token gate
+
+6.2 Blocked tasks (task, blocked by, reason, unblocks)
+Task  | Blocked by                                  | Reason                                                  | Unblocks
+T-1   | the token owner (UD-1, DEC-2)               | only the owner can rotate the token                     | T-44, NFR-5 closure
+T-2,T-3,T-4 | npm registry access (Not verified)    | spikes need to install packages; no access = BLOCKED    | T-5 and everything after
+T-12, T-21, T-22, T-30, T-42 | DEC-1 (UD-2)         | wrapper owner and extraRouters mount point undecided    | the HTTP layer (planned on the default A)
+T-10, T-18, T-30 | DEC-4 (UD-6)                     | extra error codes are Recommendations                   | stable error table (planned on the default)
+T-15, T-28, T-6 | DEC-3 (UD-6)                      | config defaults are Recommendations                     | stable config contract (default assumed)
+T-40  | DEC-5 (agent OS, sh or bat)                 | shell step kind                                         | T-41
+T-35  | Spring samples from the user (UD-3), T-34   | no samples exist; none may be invented                  | FR-8 and AC-7, AC-8 closure
+T-41  | real Jenkins tool name, Node version, agent, Jenkins access (UD-4) | placeholder only today          | AC-11, NFR-2, NFR-4 closure
+T-38  | explicit user permission, who starts the app (UD-5), T-37, T-24 | Playwright must not run now        | T-39, AC-10 Playwright part
+T-39  | T-38, T-40, UD-5                            | the stage stays disabled until permission               | CI Playwright evidence
+T-44  | T-1 confirmed, T-43, human approval         | no commit or push without the owner action and approval | handoff
+
+======================================================================================================
+7. TESTING PLAN PER STAGE
+======================================================================================================
+Tools: Jest (ESM, node flag), supertest (in-process), ESLint (flat config), injected log stream and clock, manual commands
+(entry part), tsc --noEmit (Playwright files, NOT Playwright), review checklists (Jenkinsfile, README). Playwright is NOT run.
+Stage | Waves | What is tested                                                         | ACs covered              | Exit gate
+S0    | 0-1   | spike checks NV-1..NV-14 in scratch folders; skeleton file checks       | none directly (enables)  | G0
+S1    | 2-3   | npm ci; --listTests scope check; lint; type-check of playwright/       | AC-10 (tooling)          | G1
+S2    | 4-5   | unit tests T-25..T-29, contract utility T-34; config AC-5; redaction   | AC-4, AC-5, AC-6, AC-7 (structure), AC-9, AC-8 (harness) | G2
+S3    | 6-8   | integration T-30, T-31, T-32; probe routes; body-parser errors; start()| AC-1, AC-3, AC-4, AC-6, AC-7, AC-9, NFR-7 | G3
+S4    | 9-11  | manual entry check T-33; README review; Jenkinsfile checklist; full run T-43 x3 | AC-1, AC-2, AC-10 (Jest), AC-11 (design) | G4
+Gated | -     | Playwright run (T-38), Jenkins stage (T-39), first Jenkins run (T-41), real samples (T-35) | AC-3, AC-4, AC-10 (Playwright), AC-11, AC-7, AC-8 | when permitted
+
+======================================================================================================
+8. COMPLETION CRITERIA (STAGE GATES), AC EVIDENCE, TRACEABILITY
+======================================================================================================
+8.1 Per-task definitions of done are in section 4.2. Stage gates (every item verifiable):
+ G0 (after waves 0-1): T-5 log has NV-1..NV-14 lines; no contradiction left open; T-1 status known (done or still pending, stated);
+    DEC-1 answered or the default assumption confirmed by the human; package.json, .nvmrc, .gitignore, .env.example, fixtures skeleton
+    exist and pass their checks; the repository has no extra file from the spikes (git status shows only planned files).
+ G1 (after waves 2-3): npm ci exit 0 twice; npm run lint exit 0; the --listTests scope check passes; tsc --noEmit on playwright/
+    exit 0; T-10 to T-14, T-17, T-18, T-20 exist and are lint-clean.
+ G2 (after waves 4-5): npm test exit 0 with T-25 to T-29 and T-34 included; the mapping table of T-26 fully covered; AC-5 test passes
+    with two env objects; redaction test passes; contract harness reports SKIPPED with a reason on the empty manifest.
+ G3 (after waves 6-8): npm test exit 0 including T-30, T-31, T-32; the T-30 mutation check done; AC-1 server-start test passes
+    three runs in a row; no open handles; no fixed sleeps in tests (grep).
+ G4 (after waves 9-11): T-33 (a) to (d) recorded; README folder check passes; Jenkinsfile checklist ticked; T-43 report written with
+    three identical green runs; T-1 confirmed by the owner; the human approved the commit (T-44).
+ Status vocabulary: a task is COMPLETED only when its DoD commands were run and passed; otherwise it stays IN_PROGRESS, BLOCKED
+ or Not verified. Nothing is called VERIFIED by the planner.
+
+8.2 AC evidence (filled by T-43; "today" = what the plan can promise)
+AC    | Evidence                                                              | Expected result today
+AC-1  | T-32 (start() on an ephemeral port), T-33 (npm start, no .env)       | verified after T-43
+AC-2  | T-42 README folder check, src/ layout listing                        | verified after T-43
+AC-3  | T-30 health test; Playwright T-37/T-38                                | Jest part verified; Playwright part GATED
+AC-4  | T-26, T-30; Playwright T-37/T-38                                      | Jest part verified; Playwright part GATED
+AC-5  | T-28 (two explicit env objects)                                       | verified after T-43
+AC-6  | T-27, T-31 (handler not called)                                       | verified after T-43 (Jest only)
+AC-7  | T-25, T-31 (structure); T-35 (Spring match)                           | PARTIAL until samples
+AC-8  | T-34 (harness, skipped on empty manifest); T-35                       | PARTIAL until samples
+AC-9  | T-29, T-31 (redaction, no query, no secret)                           | verified after T-43
+AC-10 | T-43 (Jest three runs); T-38 (Playwright)                             | PARTIAL until permission
+AC-11 | T-40 checklist and local Node check; T-41 Jenkins run                 | PARTIAL until tool name and Jenkins run
+
+8.3 Requirement traceability (every ID maps to tasks or is listed as uncovered)
+FR-1  T-6, T-8, T-22, T-23, T-32, T-33          FR-7  T-6, T-15, T-24, T-28
+FR-2  T-6, T-22, T-42                            FR-8  T-11, T-25, T-31; T-35 (blocked): PARTIAL
+FR-3  T-20, T-21, T-30                           FR-9  T-7, T-34; T-35 (blocked): PARTIAL
+FR-4  T-11, T-19, T-20, T-30                     FR-10 T-14, T-19, T-29, T-31
+FR-5  T-10, T-12, T-17, T-18, T-26, T-30         FR-11 T-9, T-25..T-32, T-36, T-37; T-38 (gated): PARTIAL
+FR-6  T-13, T-16, T-27, T-31                     FR-12 T-40; T-39, T-41 (gated, blocked): PARTIAL
+NFR-1 T-9 (lint), T-42, layered layout           NFR-5 T-1, T-6, T-15, T-28
+NFR-2 T-6, T-8, T-40; T-41                       NFR-6 T-13, T-16, T-27, T-31
+NFR-3 T-14, T-19, T-29, T-31                     NFR-7 T-12, T-18, T-24, T-26, T-30, T-33
+NFR-4 T-40; T-41                                 NFR-8 T-9 and every test task, T-43 (three identical runs)
+AC-1..AC-11 per 8.2. Q10 -> T-1 (+ T-44 gate). A-1..A-7 respected (no endpoint other than health, no auth).
+Uncovered outright: none. Partially covered (external input): FR-8, AC-7 (samples), FR-9, AC-8 (samples), FR-11, AC-10 (Playwright
+permission), FR-12, AC-11, NFR-4 (Jenkins tool name and run), NFR-5/Q10 (token owner action).
+
+======================================================================================================
+9. RISKS, OPEN QUESTIONS, GAPS
+======================================================================================================
+9.1 Risks (plan level; architecture risks R-1 to R-12 stay as written there)
+  PR-1  The Jira token may sit in the pushed commit (2.2). Impact: credential exposure independent of any scaffold work.
+        Mitigation: T-1 first; revocation; DEC-2 for history. Not verified: whether the literal is in the commit.
+  PR-2  Option A router-level wrapping may not cover every Express 4 route form. Mitigation: spike T-3 before T-12 and T-21;
+        fallback Option B reported to the human, not decided by the planner.
+  PR-3  The npm registry may be unreachable from this workstation, which blocks all spikes and installs. Mitigation: report at
+        once; no version is invented.
+  PR-4  Playwright cannot be exercised, so the real HTTP process is covered only by T-32 and the manual T-33 (R-5). Accepted.
+  PR-5  The Jenkinsfile cannot be run or linted without Jenkins; syntax and tool behaviour stay Not verified (NV-13).
+  PR-6  Spring samples may arrive with a structure that needs other factory arguments, changing T-18, T-20 and their tests (R-1).
+  PR-7  A spike result may contradict the architecture. Mitigation: T-5 stops and returns the question; the architecture is not
+        edited by this plan.
+  PR-8  The plan was written against an UNDER_REVIEW architecture; approval may change tasks. Mitigation: re-plan the affected tasks.
+9.2 Open questions with a proposed default each: section 10.2 (DEC-1 to DEC-7).
+9.3 Not Found / gaps
+  - Spring samples, endpoint inventory, error format, base path; Jenkins tool name, Node version of the tool, agent OS and labels,
+    plugins; npm registry reachability from this workstation; whether .mcp.json in the pushed commit holds a literal token;
+    library versions (none verified); real Playwright start strategy; Jira not re-fetched.
+  - Decided later by the human: running Playwright; who starts the app for it.
+  - The repository state in 2.2 contradicts architecture R-7 and the header; Needs Clarification: the architecture owner should
+    update R-7 (the plan does not edit it).
+
+======================================================================================================
+10. DECISIONS NEEDED AND APPROVAL
+======================================================================================================
+10.1 Items needing the user that are tasks, not decisions: T-1 (token owner), T-35 (Spring samples), T-41 (tool name), T-38 and T-39
+     (Playwright permission), T-45 (PNGs).
+10.2 Decisions (proposed default first; max 4 per batch)
+Batch 1
+ DEC-1 Async wrapper owner and extraRouters mount point (D-9, DR-11; section 3.1)
+       Default: (a) Option A, registry owns the wrapper via a router factory, extraRouters inside /api/v1 before not-found, marker guard.
+       Options: (a) default; (b) each author wraps, extraRouters at the root before not-found; (c) createApp wraps router stacks.
+ DEC-2 Jira token and the pushed commit (UD-1, DR-1)
+       Default: (a) the token owner revokes and rotates now (T-1), and confirms in chat; no history rewrite is planned; nothing further
+       is committed or pushed before the confirmation.
+       Options: (a) default; (b) (a) plus the human decides to remove the value from git history and force-push (destructive, a human
+       command, not planned or run by an agent); (c) accept the risk (not recommended).
+ DEC-3 Config defaults (3.2): PORT 3000, HOST 127.0.0.1, SHUTDOWN_TIMEOUT_MS 10000, LOG_LEVEL development debug / test silent /
+       production info, API_PREFIX /api/v1, NODE_ENV development.
+       Default: (a) the architecture values above. Options: (a) default; (b) HOST 0.0.0.0 (container or Jenkins reachability; wider
+       exposure); (c) other values the user names.
+ DEC-4 Extra error codes MALFORMED_JSON 400, PAYLOAD_TOO_LARGE 413, CLIENT_ERROR (other 4xx)
+       Default: (a) accept the three codes. Options: (a) default; (b) reuse VALIDATION_ERROR for malformed JSON and keep the other two;
+       (c) other code names the user names (the three confirmed codes stay).
+Batch 2
+ DEC-5 Jenkins agent OS (shell step kind). Default: (a) sh (Linux agent). Options: (a) default; (b) bat (Windows agent); (c) both
+       through a small OS-aware step.
+ DEC-6 Spring samples timing and the synthetic test data rule (PD-10). Default: (a) samples come later; the harness stays SKIPPED;
+       synthetic temp data may test the utility only. Options: (a) default; (b) the user supplies at least one success and one error
+       sample before T-34 (harness then runs at once); (c) no synthetic data at all (utility tested only after samples exist).
+ DEC-7 Playwright permission. Default: (a) not granted; files written and type-checked only. Options: (a) default; (b) grant for a
+       local run (state who starts the app); (c) grant for the Jenkins stage as well.
+
+10.3 Limitations of this plan
+  Nothing was run, installed or executed except read-only git queries (log, ls-files, remote, status, branch); no registry, Jira or Jenkins
+  access. Every version, flag, option and the Jenkinsfile are Not verified. .mcp.json and the pushed commit were not read. Library names
+  are those already named in the architecture; none was added except dotenv, supertest, jest-junit, pino-http, pino-pretty, which the
+  architecture lists as Recommendations. No application code, no commit, no push, no PR.
+
+10.4 Approval block
+  Status:    APPROVED (approved by the user (Ashish Singh Rawat) in chat on 2026-12-21, answer "Defaults and the plan"; the planner did not set it)
+  Reviewer:  User (Ashish Singh Rawat)
+  Decision:  APPROVED on 2026-12-21 with the proposed defaults for DEC-1 to DEC-7 (section 10.5). Still outstanding, outside
+             the plan: the token owner's action T-1, the Spring samples (T-35) and the real Jenkins tool name (T-41).
+  Next step: implementation phase. Run wave 0 (T-1 to T-4, T-6, T-7) first; no commit or push before T-1 is confirmed and
+             the human approves each commit.
+  Commit:    Not done.
+
+10.5 Recorded decisions (verbatim source: user answer on 2026-12-21, "Defaults and the plan" = the proposed default for each decision)
+ DEC-1 (a): the router registry owns the async wrapper through a router factory; extraRouters mount inside /api/v1 before not-found.
+       (Resolves D-9 / DR-11 at planning time. Whether router-level wrapping works for every Express 4 route form stays Not verified;
+       it is checked by the spike and the integration tests.)
+ DEC-2 (a): the token owner revokes and rotates the token now (T-1) and confirms in chat; no history rewrite is planned; nothing further
+       is committed or pushed before that confirmation. This is an owner action and it is NOT done.
+ DEC-3 (a): PORT 3000, HOST 127.0.0.1, SHUTDOWN_TIMEOUT_MS 10000, LOG_LEVEL development debug / test silent / production info,
+       API_PREFIX /api/v1, NODE_ENV development.
+ DEC-4 (a): accept MALFORMED_JSON 400, PAYLOAD_TOO_LARGE 413 and CLIENT_ERROR (other 4xx).
+ DEC-5 (a): Jenkins shell steps use sh (Linux agent). Not verified against the real agent.
+ DEC-6 (a): Spring samples come later and the contract harness stays SKIPPED; synthetic temp data may test the comparison utility only.
+ DEC-7 (a): Playwright permission is NOT granted. Playwright files are written and type-checked only; no Playwright command is run and the
+       Jenkins stage stays disabled until the user grants permission explicitly.

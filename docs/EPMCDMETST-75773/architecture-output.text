@@ -1,6 +1,6 @@
 ARCHITECTURE - EPMCDMETST-75773: Migrate API from Spring to node
 
-Status:        UNDER_REVIEW  (Pass 2; OQ-1 to OQ-10 answered and resolved, see section 10.3. Deferred: running Playwright
+Status:        APPROVED  (approved by the user (Ashish Singh Rawat) in chat on 2026-12-21, answer "Approve both"; previous state UNDER_REVIEW. Pass 2; OQ-1 to OQ-10 answered and resolved, see section 10.3. Deferred: running Playwright
                and who starts the app for it, until you give permission. The response envelope is PROVISIONAL until the Spring JSON samples are supplied;
                the design isolates it in one module.)
 Based on:      docs/EPMCDMETST-75773/requirement-analysis-agent-output.text (Status: APPROVED, last updated 2026-12-20,
@@ -911,9 +911,9 @@ Open:
     SHUTDOWN_TIMEOUT_MS, default 10000, a Recommendation, DR-16.)
 
 10.5 Approval block
-  Status:      UNDER_REVIEW (never set to APPROVED by the architect)
-  Reviewer:    Not yet assigned (expected: User, Ashish Singh Rawat)
-  Decision:    Pending. Requested: your approval of ADR-1 to ADR-9, as amended by the design review on 2026-12-21
+  Status:      APPROVED (approved by the user (Ashish Singh Rawat) in chat on 2026-12-21, answer "Approve both"; the architect agent did not set it)
+  Reviewer:    User (Ashish Singh Rawat)
+  Decision:    APPROVED on 2026-12-21 (ADR-1 to ADR-9 as amended by the design review; requested approval of ADR-1 to ADR-9, as amended by the design review on 2026-12-21
                (changed places carry "(DR-n)"; list in design-review-agent-output.text section 8).
   Next step:   After approval: design review (Pass 2 and Pass 2b done, DR-11 DEFERRED to the plan), then implementation planning. Settle the provisional envelope when the
                Spring samples are supplied. Playwright runs only after your permission.

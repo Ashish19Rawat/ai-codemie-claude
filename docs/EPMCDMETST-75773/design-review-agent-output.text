@@ -5,7 +5,7 @@ DESIGN REVIEW - EPMCDMETST-75773: Migrate API from Spring to node
 ======================================================================================================
 Key:            EPMCDMETST-75773
 Title:          Migrate API from Spring to node (scaffold only; no business endpoint)
-Status:         UNDER_REVIEW  (Pass 2 done on 2026-12-21: decisions D-1 to D-8 recorded in section 7, architecture text
+Status:         APPROVED  (approved by the user (Ashish Singh Rawat) in chat on 2026-12-21, answer "Approve both"; previous state UNDER_REVIEW. Pass 2 done on 2026-12-21: decisions D-1 to D-8 recorded in section 7, architecture text
                 amended for the agreed changes (section 8, CH-1 to CH-33). Pass 2b done on 2026-12-21: decision D-9
                 recorded (option (c), "Leave it to the plan"), architecture amended (CH-34, CH-35). Findings now:
                 24 RESOLVED, 2 DEFERRED (DR-1, DR-11), 0 OPEN, 0 ACCEPTED_RISK. Never APPROVED by the reviewer.)
@@ -1105,7 +1105,7 @@ review used the file as it stands (APPROVED, 2026-12-20) and did not compare it 
 ======================================================================================================
 10. APPROVAL BLOCK
 ======================================================================================================
-Status:    UNDER_REVIEW (never set to APPROVED by the reviewer)
+Status:    APPROVED (approved by the user (Ashish Singh Rawat) in chat on 2026-12-21, answer "Approve both"; the reviewer agent did not set it)
 Reviewer:  design-review-agent (Pass 1 and image-check addendum: 26 findings. Pass 2 done 2026-12-21: D-1 to D-8 recorded
            and applied. Pass 2b done 2026-12-21: D-9 recorded and applied. Now 24 RESOLVED, 2 DEFERRED (DR-1, DR-11),
            0 OPEN, 0 ACCEPTED_RISK)

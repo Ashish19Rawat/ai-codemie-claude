@@ -1,0 +1,380 @@
+VERIFICATION REPORT - EPMCDMETST-75773: Migrate API from Spring to node (scaffold only; no business endpoint)
+
+======================================================================================================
+1. HEADER
+======================================================================================================
+Key:            EPMCDMETST-75773
+Status:         COMPLETED for this run (a run result, not an approval). Overall result: PARTIAL (section 2).
+Run scope:      CODE ONLY, limited to the NEW code added after wave 0 (caller instruction, 2026-12-21):
+                package.json (scripts test and test:api, devDependencies, Jest config), tests/unit/dummy.test.js,
+                playwright/playwright.config.ts, playwright/tests/dummy.spec.ts, and the wave 0 files (.nvmrc, .gitignore,
+                .env.example, fixtures/spring/).
+                The document content check was NOT requested in this run: NOT_RUN (section 8).
+Date:           2026-12-21 (run 2 of this scope: re-run after the agent definition added the test-results/ result files; the first
+                run of the day is the one that created this report. Findings V-1 to V-8 keep their IDs.)
+Author:         verification-agent. Only the human sets APPROVED. Nothing was staged, committed, pushed or branched.
+Result files:   test-results/verification-summary.json and the raw logs of every run (section 3A). The JSON parses (checked with node).
+Changed since the previous run (caller): the three hooks were renamed from .js to .cjs and .claude/settings.json now points to the
+                .cjs files (settings.json read only; the hook files and settings.local.json were not opened).
+Documents read: CLAUDE.md; impl-plan-output.text (APPROVED); implementation-agent-output.text (IN_PROGRESS, includes the user's
+                approvals); architecture-output.text (APPROVED; searched for the root files, Jest scope, gitignore, engines, lockfile
+                and Playwright lines); requirement-analysis and design-review documents were not re-read in full (not needed for
+                this scope).
+Gate:           Requirements, architecture, plan and implementation progress file exist: gate passed.
+                src/ does NOT exist (waves 1 and later are not started). The standing rule "no src/ means stop" is waived for this
+                run by the caller's explicit scope (verify only the new tooling and dummy tests). It is recorded as NOT_RUN items.
+
+Environment
+  node --version   v24.21.0
+  npm --version    11.19.0
+  Platform         Windows 11 Enterprise 10.0.26300; shell used: Git Bash (npm scripts run through the Windows default shell)
+  LIMITATION L-1   The architecture and plan require Node 22. This machine has Node 24.21.0. All results below are on Node 24.21.0.
+                   Global Node was not changed. Nothing is verified on Node 22 or on Linux.
+
+PERMISSION FOR PLAYWRIGHT (recorded as required)
+  The user granted a LOCAL run of the Playwright dummy tests on 2026-12-21. Verbatim answer: "Both local dummy and playwright test as well."
+  Scope of the permission: a local run of the dummy Playwright tests through "npm run test:api" in addition to Jest. It does NOT enable
+  the Jenkins Playwright stage, and no app or server is involved. Only that command was run; the stage and any real-app test stayed off.
+  The same permission was given again for this run (recorded in test-results/verification-summary.json, field "permissions").
+  Only "npm run test:api" was run (with the command-line option --reporter=list,json to capture the JSON; no config change). The Jenkins
+  stage, the real app and any server stayed off.
+  The command hook (PreToolUse, check-command.cjs, matcher Bash|PowerShell): at least 11 Bash calls ran normally with no hook error text shown.
+  ONE Bash call was refused with the message "Permission for this tool use was denied" (a compound read-only command: stat on the
+  summary file, date -u, and a grep -c on this report, issued only to get a file timestamp). Whether the permission rules or the hook
+  caused it is not visible to this agent. It was not retried in the same form; a plain "date -u" call was then allowed. No result was
+  affected (the file timestamp was taken from "date -u" instead). What the 11 normal calls do and do not prove: the earlier error "require is not defined in ES module scope" did
+  not appear. I cannot see the hook process itself, so I do not claim more than "no error shown". The PostToolUse hook (matcher Write|Edit)
+  showed no error after one Write (the summary JSON). The Stop hook (verify-on-stop.cjs) fires after this report; its outcome is not seen
+  by this agent: Not verified.
+
+======================================================================================================
+2. SUMMARY RESULT
+======================================================================================================
+OVERALL RESULT: PARTIAL
+
+  Everything that was requested and could run, ran and passed:
+    - npm install: NOT re-run in this run (dependencies already installed; npm ls shows the pinned versions, exit 0). The earlier
+      install result (exit 0, warnings only) is kept in section 3 as the previous run's evidence.
+    - Jest (npm test): 3 runs, each exit 0, 2 of 2 tests passed. Identical results, no flakiness seen. Native JSON of each run captured.
+    - Playwright dummy (npm run test:api): 3 runs, each exit 0, 2 of 2 tests passed. Identical results, no flakiness seen. Native JSON
+      of each run captured.
+    - Jest scope: --listTests lists only tests/unit/dummy.test.js (the Playwright spec is not collected).
+    - Result files: test-results/verification-summary.json written and parsed with node (valid JSON); 21 files in the folder, 20 written by this agent (section 3A).
+  Why PARTIAL and not VERIFIED:
+    - Checks that could not run: the plan's Playwright type-check command (playwright/tsconfig.json does not exist, V-1), lint (no
+      lint script, no ESLint, no src/), coverage (no script), anything on Node 22 or Linux, the document content check (not requested).
+    - Gated items stay gated (Jenkins stage, real-app Playwright, Spring samples).
+    - Structure deviations from the architecture and 18 moderate audit findings are reported (V-1 to V-5).
+  There was no failed test. The 12 test executions (6 Jest, 6 Playwright, counted across the 3 + 3 runs) all passed. The only commands
+  that exited non-zero were npm audit on the full tree (exit 1, report only) and the plan-form type-check (exit 1, input file missing).
+  "VERIFIED" is not reached because required items are NOT_RUN or GATED. These are dummy tests: they prove the tooling runs, not any
+  application behaviour. No acceptance criterion (AC-1 to AC-11) is verified by them.
+  Decision point for the human (counting rule): this run counts the full-tree npm audit (exit 1) as 1 failed check in the totals, for
+  transparency, but treats it as a report-only dependency finding (V-5), not a test failure, so the overall result stays PARTIAL as in
+  the previous run. If the audit is treated as a gate that must pass, the overall result would be NOT_VERIFIED.
+  Result compared with the previous run: same test results (12 of 12 passed), same findings, same NOT_RUN and GATED items. What is new:
+  the result files in test-results/ and the Playwright and Jest native JSON. The previous run counted npm install as a passed check;
+  this run did not run it, so the passed count is the same number (10) with a different set (npm ls presence check instead of install).
+
+Counts (this run) - same numbers as in test-results/verification-summary.json, field "totals"
+  Test executions:      12 total (3 Jest runs x 2 tests = 6; 3 Playwright runs x 2 tests = 6): 12 passed, 0 failed, 0 skipped
+  Distinct tests:       4 (2 Jest, 2 Playwright)
+  Commands executed:    12 = Jest 3, Playwright 3, Jest scope 1, type-check plan form 1, type-check ad hoc 1, audit 2, npm ls 1
+  Checks run:           11 (the plan-form type-check could not run because its input file is missing, so it is counted as NOT_RUN)
+  Checks passed:        10 = Jest x3, Playwright x3, Jest scope, ad hoc type-check, audit --omit=dev (0 findings), npm ls
+  Checks failed:        1 = npm audit on the full tree (exit 1, 18 moderate; report only, see the counting rule above). Test failures: 0
+  Checks NOT_RUN:       7 (section 8)
+  Checks GATED:         3 (section 8)
+  Findings:             V-1 to V-8: 0 High, 2 Medium, 6 Low or Informational
+
+======================================================================================================
+3. COMMANDS RUN (real results)
+======================================================================================================
+Working directory for all: C:\ai-codemie-claude. Run number = the run of that same command.
+
+ #  | Command                                              | Run | Exit | Tests passed/failed | Result
+----|------------------------------------------------------|-----|------|---------------------|-----------------------------------------------
+ 1  | node --version ; npm --version                       | 1   | 0    | n/a                 | v24.21.0 ; 11.19.0 (log: test-results/install-info-run-1.log)
+ 2  | npm test -- --json --outputFile=<tmp>/jest-run-1.json| 1   | 0    | 2 passed / 0 failed | Test Suites 1 passed; Tests 2 passed; Time 0.191 s
+    |   (npm test = node --experimental-vm-modules ...jest.js; the extra options only write the JSON, no config change)
+ 3  | same as #2                                           | 2   | 0    | 2 passed / 0 failed | Test Suites 1 passed; Tests 2 passed; Time 0.191 s
+ 4  | same as #2                                           | 3   | 0    | 2 passed / 0 failed | Test Suites 1 passed; Tests 2 passed; Time 0.227 s
+ 5  | npm test -- --listTests                              | 1   | 0    | n/a                 | lists ONLY C:\ai-codemie-claude\tests\unit\dummy.test.js
+ 6  | npm run test:api -- --reporter=list,json             | 1   | 0    | 2 passed / 0 failed | "2 passed (377ms)"; JSON stats: expected 2, unexpected 0,
+    |   (PLAYWRIGHT_JSON_OUTPUT_NAME=<tmp>/playwright-run-<n>.json; CLI option only, config not changed)  skipped 0, flaky 0
+ 7  | same as #6                                           | 2   | 0    | 2 passed / 0 failed | "2 passed (394ms)"; JSON stats expected 2, unexpected 0
+ 8  | same as #6                                           | 3   | 0    | 2 passed / 0 failed | "2 passed (380ms)"; JSON stats expected 2, unexpected 0
+ 9  | npx tsc --noEmit -p playwright/tsconfig.json         | 1   | 1    | n/a                 | error TS5058: path does not exist: playwright/tsconfig.json
+    |                                                      |     |      |                     | (plan T-36 form; the check cannot run, see V-1; counted NOT_RUN)
+ 10 | npx tsc --noEmit --module nodenext --moduleResolution nodenext --target es2022 --strict --skipLibCheck --types node
+    |   playwright/playwright.config.ts playwright/tests/dummy.spec.ts   | 1 | 0 | n/a       | no output, no type errors (ad hoc, flags only, writes no file;
+    |                                                      |     |      |                     | an equivalent of the missing tsconfig, not a replacement for it)
+ 11 | npm audit                                            | 1   | 1    | n/a                 | 18 moderate severity vulnerabilities (report only; npm audit fix NOT run)
+ 12 | npm audit --omit=dev                                 | 1   | 0    | n/a                 | found 0 vulnerabilities
+ 13 | npm ls @playwright/test jest typescript @types/node --depth=0 | 1 | 0 | n/a             | @playwright/test@1.66.1, @types/node@22.20.8, jest@30.5.2,
+    |                                                      |     |      |                     | typescript@7.1.2 (match package.json pins)
+Not repeated in this run (kept from the previous run; nothing has changed in package.json, so they are not re-claimed as new results):
+  npm install (previous run: exit 0, added 283 packages, audited 284 in 17s, package-lock.json created, warnings below)
+  npm test -- --verbose (no per-test lines in the captured output; names come from the Jest JSON, see section 4)
+Read-only checks of the previous run (not re-run now; the tracked files they looked at were not changed by this run):
+  git check-ignore -v node_modules/x reports/x playwright-report/x test-results/x .env   exit 0 (all five matched .gitignore lines 1 to 5)
+  git check-ignore -v package-lock.json                                                  exit 1 (NOT ignored, so it can be committed later)
+  grep -cE "=.+" .env.example                                                            0 (no value after any "=")
+  node -e (read package-lock.json)  lockfileVersion 3, 335 package entries, every resolved URL host = registry.npmjs.org
+  grep -niE "token|password|_auth|secret" package-lock.json   3 lines, all the package "js-tokens" (not a credential)
+  git status --short / git log --oneline   read only; one commit 228cf22 "first commit"
+Read-only checks of this run:
+  git check-ignore -v test-results/verification-summary.json   exit 0, matched .gitignore line 5 (test-results/): result files are ignored
+  grep -iE "token|password|secret|_auth|bearer|ghp_|npm_[A-Za-z0-9]{10}" over all raw logs and JSON before copying   no match (no secret in any log)
+  git status --short   read only; .claude/hooks/*.js shown as deleted, .claude/hooks/*.cjs as new (V-8)
+Warning text seen on every Jest run (stderr, harmless): "ExperimentalWarning: VM Modules is an experimental feature".
+Not run by this agent: npm audit fix, npm ci, npm install (this run), any git state change, lint (nothing to run).
+
+Install warnings, exact content (previous run, npm install; not re-run now)
+  npm warn EBADENGINE Unsupported engine { package: 'api-node-migration@0.1.0', required: { node: '22.x' },
+                                           current: { node: 'v24.21.0', npm: '11.19.0' } }        (expected, L-1; exit stays 0)
+  npm warn deprecated glob@10.5.0 and glob@13.0.7 (transitive packages, "contain widely publicized security vulnerabilities")
+  npm warn install-scripts 1 package has install scripts not yet covered by allowScripts: @parcel/watcher@2.6.0
+  18 moderate severity vulnerabilities (all in the dev tree, see V-5)
+
+======================================================================================================
+3A. RESULT FILES WRITTEN TO test-results/ (project root, git-ignored)
+======================================================================================================
+All paths are relative to C:\ai-codemie-claude. Playwright's own default output folder is also test-results/ at the project root (it
+holds .last-run.json); Playwright clears that folder when it starts a run. For that reason all raw output was first captured in an OS
+temp folder and copied into test-results/ only AFTER every run had finished. Nothing in the logs matched a secret pattern.
+There was no earlier verification-summary.json, so no verification-summary.previous.json was created.
+
+File                                    | Bytes | What it is
+----------------------------------------|-------|-------------------------------------------------------------------------------------
+verification-summary.json               | 10389 | The JSON test execution summary (schema of the agent definition). Parsed with node: valid.
+jest-run-1.log, -2.log, -3.log          | 569 each | Raw console output of npm test runs 1 to 3 (command #2 to #4)
+jest-run-1.json, -2.json, -3.json       | 1494 each | Native Jest JSON of the same runs (works with a CLI option only: --json --outputFile)
+jest-listtests-run-1.log                | 157   | Raw output of npm test -- --listTests (scope check, command #5)
+playwright-run-1.log, -2.log, -3.log    | 382 each | Raw console output (list reporter) of npm run test:api runs 1 to 3 (#6 to #8)
+playwright-run-1.json                   | 4538  | Native Playwright JSON, run 1 (CLI option --reporter=list,json + env PLAYWRIGHT_JSON_OUTPUT_NAME)
+playwright-run-2.json                   | 4528  | Native Playwright JSON, run 2
+playwright-run-3.json                   | 4539  | Native Playwright JSON, run 3
+typecheck-plan-run-1.log                | 98    | Plan-form tsc output (error TS5058, tsconfig missing; #9)
+typecheck-adhoc-run-1.log               | 0     | Ad hoc tsc output: empty because tsc printed nothing (exit 0; #10)
+audit-run-1.log                         | 4107  | npm audit (full tree), exit 1, 18 moderate (#11)
+audit-run-2.log                         | 24    | npm audit --omit=dev, exit 0, "found 0 vulnerabilities" (#12)
+npmls-run-1.log                         | 136   | npm ls presence check of the pinned dev dependencies (#13)
+install-info-run-1.log                  | 108   | Node, npm and platform versions (environment record; NO npm install was run, so this is not an install log)
+.last-run.json                          | 45    | Written by Playwright itself ({"status":"passed","failedTests":[]}); not by this agent
+(21 files in the folder: 20 written by this agent (19 raw logs and JSON files plus the summary) and Playwright's .last-run.json)
+
+Notes
+  - Native JSON worked for both runners WITHOUT any change to package.json or configs: Jest through --json --outputFile, Playwright
+    through the CLI option --reporter=list,json plus the PLAYWRIGHT_JSON_OUTPUT_NAME variable (the list reporter output is still in the log).
+  - The JSON files were parsed to read the per-test result: Jest run 1: 2 tests, status passed (suite 91 ms); Playwright run 1: both
+    specs ok, passed in 4 ms and 5 ms. Run 2 and 3 of each runner give the same totals (2 passed, 0 failed, 0 skipped, 0 flaky).
+  - Raw logs contain local paths (C:\ai-codemie-claude, the user's temp path) but no credentials.
+
+======================================================================================================
+4. TEST RESULTS PER TEST NAME
+======================================================================================================
+Jest (3 runs, results identical)   file: tests/unit/dummy.test.js
+  PASS  dummy unit tests (delete once real tests exist) adds two numbers          runs 1, 2, 3
+  PASS  dummy unit tests (delete once real tests exist) runs as an ES module      runs 1, 2, 3
+  Totals: Test Suites 1 passed, Tests 2 passed, 0 failed, 0 pending, Snapshots 0.
+  The ES module test passing shows import.meta.url works, so Jest ran the file as an ES module under "type": "module" with the
+  --experimental-vm-modules flag.
+
+Playwright (3 runs, results identical)   file: playwright/tests/dummy.spec.ts   (1 worker, list reporter)
+  ok 1  dummy: the Playwright runner executes a test                                     runs 1, 2, 3 (4, 3 and 4 ms, from the JSON)
+  ok 2  dummy: an API request context can be created without a server                    runs 1, 2, 3 (5, 4 and 4 ms, from the JSON)
+  Totals: 2 passed, 0 failed, 0 skipped, 0 flaky (JSON stats of each run). test-results/.last-run.json: {"status":"passed","failedTests":[]}.
+  These runs used --reporter=list,json on the command line; the config file itself still says reporter: 'list'.
+  Root-cause note for the checks the caller asked about: Playwright loaded playwright/playwright.config.ts under the root
+  "type": "module" without error, and module resolution of "@playwright/test" worked. This closes the "runtime load" part of NV-12
+  for the dummy config (type-check was done earlier by the implementer). It does not verify a real-app test, and no server was involved.
+  No browser was needed or launched (only the API request context was used).
+
+Flakiness: 3 of 3 runs identical for each runner, all green. No retries configured. No fixed sleeps in the dummy tests.
+
+======================================================================================================
+5. STRUCTURE CHECK AGAINST THE ARCHITECTURE
+======================================================================================================
+Item                                                    | Result | Evidence
+--------------------------------------------------------|--------|----------------------------------------------------------------
+package.json "type": "module"                           | PASS   | present
+package.json "engines": node 22                         | PASS   | "node": "22.x" (npm only warns on Node 24, install exit 0)
+One root package.json, no playwright/package.json       | PASS   | find: only ./package.json (plus node_modules)
+Jest scope limited to tests/                            | PASS   | package.json jest.roots = <rootDir>/tests, testMatch **/*.test.js;
+                                                        |        | --listTests shows only tests/unit/dummy.test.js
+Jest config location                                    | DEVIATION | architecture and plan T-9 say jest.config.js; the config is the
+                                                        |        | "jest" key in package.json (V-2)
+Jest run form                                           | PASS   | "node --experimental-vm-modules ./node_modules/jest/bin/jest.js"
+                                                        |        | (script text matches architecture, not a NODE_OPTIONS prefix)
+Tests import from @jest/globals                         | DEVIATION | dummy.test.js uses injected globals (V-3)
+playwright/tsconfig.json                                | MISSING | architecture and plan T-36 require it (V-1)
+playwright/playwright.config.ts: baseURL from BASE_URL  | PASS   | present; no webServer (matches OQ-7c deferred)
+playwright/playwright.config.ts: junit reporter         | MISSING | plan T-36 mentions a junit reporter; config has "list" only (V-1)
+Root script test:api                                    | PASS   | playwright test --config=playwright/playwright.config.ts
+npm test does not run Playwright                        | PASS   | scope check, command #5 (re-run this run, same result)
+start, lint, test:ci scripts                            | NOT YET | planned for T-9 (wave 3); not expected in this run
+.nvmrc                                                  | PASS   | contains 22
+.gitignore                                              | PASS   | .env, node_modules/, reports/, playwright-report/, test-results/;
+                                                        |        | all matched by git check-ignore; .mcp.json NOT ignored (as the plan says)
+.env.example names only                                 | PASS   | 7 names (NODE_ENV, PORT, HOST, LOG_LEVEL, API_PREFIX,
+                                                        |        | SHUTDOWN_TIMEOUT_MS, BASE_URL), 0 lines with a value
+Secrets in new or tracked-new files                     | PASS   | no token, key or password pattern found in package.json, .env.example,
+                                                        |        | .gitignore, tests, playwright files; .mcp.json was NOT opened
+fixtures/spring/                                        | PASS   | exactly 4 files: README.md, manifest.json, success/.gitkeep,
+                                                        |        | error/.gitkeep (no sample content)
+package-lock.json                                       | PASS   | created by npm install; lockfileVersion 3; 335 entries; only
+                                                        |        | registry.npmjs.org URLs; no credentials; not git-ignored; fine to
+                                                        |        | commit later (plan T-8 wants it committed); currently untracked
+console.* in src/                                       | NOT_RUN | src/ does not exist
+Ignored output folders created by the runs              | INFO   | node_modules/ and test-results/ exist and are both ignored
+
+======================================================================================================
+6. FINDINGS
+======================================================================================================
+ID  | Severity | Area        | Finding / Evidence / Impact / Recommendation / Owner
+----|----------|-------------|---------------------------------------------------------------------------------------------------
+V-1 | Medium   | Playwright  | FINDING: playwright/tsconfig.json does not exist, and the config has no junit reporter.
+    |          | setup       | EVIDENCE (re-confirmed this run, no change; test-results/typecheck-plan-run-1.log): "npx tsc --noEmit -p playwright/tsconfig.json"
+    |          |             | exit 1, error TS5058 (path does not exist). Architecture
+    |          |             | (playwright/ holds tsconfig.json, playwright.config.ts) and plan T-36 / T-37 require both. An ad hoc tsc run with
+    |          |             | equivalent flags (command #10) exit 0, so the files themselves type-check.
+    |          |             | IMPACT: the plan's type-check gate (T-36 DoD, G1) cannot run; editors and tsc have no agreed TypeScript settings.
+    |          |             | Runtime is not affected (Playwright ran the specs, 3 of 3).
+    |          |             | RECOMMENDATION: add playwright/tsconfig.json in T-36 (module NodeNext, moduleResolution NodeNext, strict, noEmit,
+    |          |             | skipLibCheck, types ["node"], as in spike NV-12) and a junit reporter when T-36 is done. The dummy config may stay minimal until then.
+    |          |             | OWNER: implementation-agent (T-36). Not changed by this verifier.
+V-2 | Low      | Jest config | FINDING: Jest configuration is the "jest" key inside package.json, not jest.config.js.
+    |          |             | EVIDENCE: package.json lines 20 to 28; no jest.config.js in the root; architecture project-files row and plan T-9 list jest.config.js.
+    |          |             | IMPACT: none on behaviour; scope works (--listTests). Plan T-9 also expects a junit reporter option for CI (test:ci), which
+    |          |             | is easier in a config file. Two config locations would conflict if jest.config.js is added later (Jest errors on multiple configs).
+    |          |             | RECOMMENDATION: either move it into jest.config.js when T-9 is done (and remove the package.json key) or record the package.json
+    |          |             | form as a deliberate deviation with approval. OWNER: implementation-agent (T-9), human decision.
+V-3 | Low      | Test style  | FINDING: tests/unit/dummy.test.js uses describe, test and expect as injected globals; it does not import from @jest/globals.
+    |          |             | EVIDENCE: file header has no import; architecture and plan PD-1 say tests import from @jest/globals ("jest" object is not a global under ESM).
+    |          |             | IMPACT: works today (injectGlobals is on by default). Real tests that use the jest object (mocks, timers) would fail without the import.
+    |          |             | RECOMMENDATION: real tests import { describe, test, expect, jest } from '@jest/globals'. The dummy file is to be deleted anyway.
+    |          |             | OWNER: implementation-agent.
+V-4 | Low      | Environment | FINDING: Node 24.21.0 instead of Node 22; npm warns EBADENGINE on install.
+    |          |             | EVIDENCE: install warning text of the previous run (section 3); node --version v24.21.0 again in this run (command #1).
+    |          |             | IMPACT: results are valid for Node 24 only. Node 22 behaviour (and the Jenkins version check) is Not verified. This was accepted by
+    |          |             | the user (A-6 "Continue on Node 24").
+    |          |             | RECOMMENDATION: re-run this verification on Node 22 (nvm or Jenkins) before the pull request. OWNER: human (provide Node 22).
+V-5 | Medium   | Dependencies| FINDING: npm audit reports 18 moderate vulnerabilities in the full tree; 0 in production dependencies (the production list is empty today).
+    |          |             | EVIDENCE (re-confirmed this run, same numbers; test-results/audit-run-1.log and audit-run-2.log): "npm audit" exit 1: minimatch 7.0.0 to 11.0.7 (GHSA-g3hv-75wg-m249 denial of service via globparts amplification,
+    |          |             | GHSA-c859-jr93-m5j4), reached through jest 30.5.2 (@jest/transform, jest-snapshot, @jest/expect, @jest/globals and others).
+    |          |             | "npm audit --omit=dev" exit 0, found 0. Npm suggests "audit fix --force", which would install jest@30.4.2 (a breaking change).
+    |          |             | Same result as the implementer's spike (section 5.1 NV-14).
+    |          |             | IMPACT: dev and CI tooling only; no runtime exposure; but an audit gate set to fail on moderate would fail.
+    |          |             | RECOMMENDATION: do NOT run audit fix. Decide (human): accept the dev-only risk and document it, or pin another Jest version, or wait
+    |          |             | for a patched release. Re-check with npm audit before the pull request. OWNER: human decision, implementation-agent to apply.
+V-6 | Low      | Dependencies| FINDING: install prints two deprecation warnings (glob@10.5.0, glob@13.0.7) and "1 package has install scripts not yet covered by
+    |          |             | allowScripts: @parcel/watcher@2.6.0".
+    |          |             | EVIDENCE: npm install of the previous run (warning text in section 3); install exit 0 and the tests ran. Not re-run in this
+    |          |             | run, so the evidence is unchanged and not re-confirmed.
+    |          |             | IMPACT: transitive; a future npm may block the @parcel/watcher script (it only affects Jest watch mode speed, not test runs).
+    |          |             | RECOMMENDATION: no action now (matches approval A-5); revisit if npm starts blocking it. OWNER: implementation-agent.
+V-7 | Low      | Lockfile    | FINDING: package-lock.json now exists and is untracked; it was produced by "npm install" in this run (plan T-8, wave 2, has not
+    |          |             | formally run).
+    |          |             | EVIDENCE: lockfileVersion 3, 335 entries, only registry.npmjs.org, no credentials, not ignored.
+    |          |             | IMPACT: none; it is safe and wanted for "npm ci" (plan T-8, Jenkins). Commit needs the human's approval and T-1 confirmation (T-44).
+    |          |             | RECOMMENDATION: keep it; include it in the future commit; do not hand-edit. OWNER: human (commit approval).
+V-8 | Low      | Working tree| FINDING (observation, not caused by this verifier): git status shows .claude/ changes outside the code under test: the three hooks
+    |          |             | .claude/hooks/*.js are deleted and new .claude/hooks/*.cjs files appear; .claude/settings.json and .claude/settings.local.json are
+    |          |             | modified; .claude/agents/verification-agent.md and .claude/skills/verification/ are new.
+    |          |             | EVIDENCE: git status --short (read only), repeated in this run with the same picture (.js hooks deleted, .cjs hooks untracked).
+    |          |             | .claude/settings.json was read: its three hook commands now point to check-command.cjs (PreToolUse, Bash|PowerShell),
+    |          |             | format-on-edit.cjs (PostToolUse, Write|Edit) and verify-on-stop.cjs (Stop). The hook files and settings.local.json were not
+    |          |             | opened or edited by this agent.
+    |          |             | HOOK OBSERVATION (changed since the previous run): the rename is in place and settings.json matches it. During this run no hook error
+    |          |             | text appeared on the 11 normal Bash calls (PreToolUse) or after the Write of the summary JSON (PostToolUse); one other Bash call was
+    |          |             | denied for a reason not visible to me (section 1). The Stop hook is not
+    |          |             | visible to this agent. This supports, but does not prove, that "require is not defined in ES module scope" is gone: the hook exit
+    |          |             | codes and outputs are not shown to me. The caller should confirm by looking at the session hook log.
+    |          |             | IMPACT: .claude/settings.local.json is tracked and may hold paths or credentials (same as O-1 in the implementation file).
+    |          |             | RECOMMENDATION: the human reviews these before any commit. OWNER: human.
+
+Not a finding, recorded for the caller (root causes that were checked and found fine)
+  - Jest ESM flag: works as written ("npm test" exit 0, ES module test passes).
+  - Playwright config under "type": "module": loads and runs (3 of 3).
+  - Module resolution for @playwright/test and Jest: works.
+  - Jest does not collect playwright/*.spec.ts (scope check).
+
+======================================================================================================
+7. VERIFICATION MATRIX (acceptance criteria)
+======================================================================================================
+No acceptance criterion is covered by this run. The dummy tests check the tooling only. No test was generated (the caller said not to).
+AC-1  GATED/NOT COVERED  needs src/ (server start); T-32, T-33 not started
+AC-2  NOT COVERED        needs src/ layout and README (T-42)
+AC-3  NOT COVERED        needs the health route (T-21, T-30); Playwright part GATED (real app)
+AC-4  NOT COVERED        needs error handling (T-18, T-26, T-30); Playwright part GATED
+AC-5  NOT COVERED        needs config/ (T-15, T-28)
+AC-6  NOT COVERED        needs validation (T-16, T-27, T-31)
+AC-7  NOT COVERED        needs response factory (T-11, T-25); Spring match GATED (samples Not Found)
+AC-8  GATED              contract harness (T-34) and Spring samples (T-35)
+AC-9  NOT COVERED        needs logger (T-14, T-29)
+AC-10 PARTIAL            Jest and Playwright runners are shown to work (this run, dummy tests only); real suites do not exist
+AC-11 NOT COVERED        needs the Jenkinsfile (T-40); real Jenkins run GATED (T-41)
+ACs by coverage: COVERED 0, PARTIAL 1 (AC-10, tooling only), NOT COVERED 8, GATED 2 (AC-8 plus the gated parts noted above).
+Plan task status relevant to this run: T-6 and T-7 files re-checked and consistent with the plan; the user-requested dummy addition is
+not a plan task and is to be deleted when real tests exist.
+
+======================================================================================================
+8. NOT_RUN AND GATED ITEMS
+======================================================================================================
+NOT_RUN (reason)
+  N-1  Lint (npm run lint): no lint script, no ESLint installed, no src/ (plan T-9, wave 3).
+  N-2  Coverage: no coverage script.
+  N-3  Unit and integration tests of src/: src/ does not exist (waves 1 to 8 not started).
+  N-4  Plan-form type-check "tsc -p playwright/tsconfig.json": the tsconfig does not exist (V-1); an ad hoc equivalent ran instead (#10).
+  N-5  Anything on Node 22 or Linux: not available on this machine (L-1).
+  N-6  Document content check (completeness, status, traceability, accuracy, naming, safety, diagrams): not requested in this run.
+  N-7  Structure checks that need src/ (no console.* in src/, process.env only in config/ and server.js): src/ does not exist.
+GATED (reason)
+  G-1  Jenkins Playwright stage and the Jenkins pipeline: no Jenkinsfile yet; the stage needs separate explicit permission (this
+       permission covers only a local dummy run).
+  G-2  Real-app Playwright tests (health, unknown route) and "who starts the app": deferred (OQ-7c), no app exists yet, permission for
+       a real-app run not given.
+  G-3  Spring contract check (AC-8, AC-7 match): Spring samples are Not Found; the user must supply sanitized samples (T-35).
+Also open outside this verifier: T-1 token rotation (owner action, not confirmed; blocks any commit or push per T-44), T-41 Jenkins
+tool name, T-45 PNG diagrams.
+
+======================================================================================================
+9. LIMITATIONS
+======================================================================================================
+  - Node 24.21.0 and Windows only; Node 22 and Linux are Not verified (L-1, V-4).
+  - The tests run are 4 dummy tests; they prove the runners work, not any requirement.
+  - The Jest console output shows no per-test lines in the captured (non-interactive) output; per-test names come from the Jest JSON.
+  - The ad hoc tsc run used command-line flags, not the (missing) playwright/tsconfig.json.
+  - Playwright was run with the CLI option --reporter=list,json (and PLAYWRIGHT_JSON_OUTPUT_NAME) to get the native JSON; this is not
+    the exact script text "npm run test:api" but adds only a reporter, no config change. Exit codes and test results are the same form.
+  - Jest was run with --json --outputFile (CLI options only) for the same reason.
+  - Hooks: only "no error was shown" is claimed (see V-8); the hook process output is not visible to this agent. The Stop hook is Not verified.
+  - npm install was not re-run: V-6 and the install result are from the previous run.
+  - The full-tree npm audit is counted as 1 failed check in the totals but as a report-only finding for the overall result (section 2).
+  - durationMs in the JSON: Jest = runner "Time" line; Playwright = JSON stats.duration; other commands = wall-clock of the command.
+  - The registry state on 2026-12-21 produced the installed versions; they are valid as recorded by package-lock.json.
+  - npm audit depends on the advisory database at the time of the run; re-run before the pull request.
+  - The Playwright runs ran the dummy specs only, with the "request" context, without a server, browser or app.
+  - .mcp.json was not opened or printed. No secret appears in this report.
+  - The tests were run three times each; the plan asks for three consecutive identical runs for the real suite (T-43), not yet applicable.
+  - package.json, configs, tests and production code were not modified by this verifier. The only repository writes of this run: this
+    report and the files in test-results/ (section 3A). Playwright also rewrote test-results/.last-run.json itself.
+
+======================================================================================================
+10. NEXT STEP
+======================================================================================================
+  1. Hand V-1 (and V-2, V-3 when T-9 and real tests are written) to the implementation-agent; continue with wave 1 and later.
+  2. The human decides V-5 (accept the dev-only audit findings or change the Jest version) and reviews V-8 before any commit.
+  3. Re-run this verification after src/ and the real tests exist (T-43), ideally on Node 22, and then run the document content check.
+  4. Commit and pull request: separate explicit approval, and only after T-1 is confirmed by the token owner.
+  5. Decide the counting rule for npm audit (section 2): report-only finding (result stays PARTIAL) or gate (result NOT_VERIFIED).
+  6. Confirm from the session hook log that the three .cjs hooks run without error (the Stop hook is not visible to the verifier).
+
+======================================================================================================
+11. APPROVAL BLOCK
+======================================================================================================
+  Status:    COMPLETED (verification run for this scope). Overall result: PARTIAL. NOT APPROVED.
+  Reviewer:  Pending (the human)
+  Decision:  Pending. Only the human sets APPROVED.
+  Commit:    Not done. Nothing was staged, committed, pushed or branched by the verification-agent.

@@ -1,0 +1,29 @@
+{
+  "name": "api-node-migration",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Node.js (Express 4) scaffold for the Spring API migration, EPMCDMETST-75773",
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
+    "test:api": "playwright test --config=playwright/playwright.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
+    "jest": "30.5.2",
+    "typescript": "7.1.2"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "roots": [
+      "<rootDir>/tests"
+    ],
+    "testMatch": [
+      "**/*.test.js"
+    ]
+  }
+}

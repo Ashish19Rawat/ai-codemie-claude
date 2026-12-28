@@ -1,0 +1,143 @@
+{
+  "ticket": "EPMCDMETST-75773",
+  "generatedAt": "2026-12-21T05:31:00Z",
+  "scope": "code",
+  "environment": {
+    "node": "v24.21.0",
+    "npm": "11.19.0",
+    "platform": "win32 (Windows 11 Enterprise 10.0.26300, Git Bash)",
+    "requiredNode": "22.x",
+    "nodeMismatch": true
+  },
+  "permissions": [
+    {
+      "what": "Local run of the dummy Playwright tests via npm run test:api (no app, no server; the Jenkins stage is NOT enabled)",
+      "grantedBy": "user",
+      "answer": "Both local dummy and playwright test as well.",
+      "date": "2026-12-21"
+    }
+  ],
+  "overallResult": "PARTIAL",
+  "totals": {
+    "checksRun": 11,
+    "passed": 10,
+    "failed": 1,
+    "notRun": 7,
+    "gated": 3,
+    "testsPassed": 12,
+    "testsFailed": 0,
+    "testsSkipped": 0
+  },
+  "suites": [
+    {
+      "name": "jest",
+      "command": "npm test -- --json --outputFile=<tmp>/jest-run-<n>.json",
+      "runs": [
+        { "run": 1, "exitCode": 0, "passed": 2, "failed": 0, "skipped": 0, "durationMs": 191, "log": "test-results/jest-run-1.log" },
+        { "run": 2, "exitCode": 0, "passed": 2, "failed": 0, "skipped": 0, "durationMs": 191, "log": "test-results/jest-run-2.log" },
+        { "run": 3, "exitCode": 0, "passed": 2, "failed": 0, "skipped": 0, "durationMs": 227, "log": "test-results/jest-run-3.log" }
+      ],
+      "tests": [
+        { "name": "dummy unit tests (delete once real tests exist) adds two numbers", "file": "tests/unit/dummy.test.js", "status": "passed", "runs": ["passed", "passed", "passed"] },
+        { "name": "dummy unit tests (delete once real tests exist) runs as an ES module", "file": "tests/unit/dummy.test.js", "status": "passed", "runs": ["passed", "passed", "passed"] }
+      ]
+    },
+    {
+      "name": "playwright",
+      "command": "npm run test:api -- --reporter=list,json (PLAYWRIGHT_JSON_OUTPUT_NAME set; no config change)",
+      "runs": [
+        { "run": 1, "exitCode": 0, "passed": 2, "failed": 0, "skipped": 0, "durationMs": 377, "log": "test-results/playwright-run-1.log" },
+        { "run": 2, "exitCode": 0, "passed": 2, "failed": 0, "skipped": 0, "durationMs": 394, "log": "test-results/playwright-run-2.log" },
+        { "run": 3, "exitCode": 0, "passed": 2, "failed": 0, "skipped": 0, "durationMs": 380, "log": "test-results/playwright-run-3.log" }
+      ],
+      "tests": [
+        { "name": "dummy: the Playwright runner executes a test", "file": "playwright/tests/dummy.spec.ts", "status": "passed", "runs": ["passed", "passed", "passed"] },
+        { "name": "dummy: an API request context can be created without a server", "file": "playwright/tests/dummy.spec.ts", "status": "passed", "runs": ["passed", "passed", "passed"] }
+      ]
+    },
+    {
+      "name": "audit",
+      "command": "npm audit (run 1) ; npm audit --omit=dev (run 2) ; report only, audit fix NOT run",
+      "runs": [
+        { "run": 1, "exitCode": 1, "passed": null, "failed": null, "skipped": null, "durationMs": 2569, "log": "test-results/audit-run-1.log" },
+        { "run": 2, "exitCode": 0, "passed": null, "failed": null, "skipped": null, "durationMs": 961, "log": "test-results/audit-run-2.log" }
+      ],
+      "tests": []
+    },
+    {
+      "name": "jest-scope",
+      "command": "npm test -- --listTests",
+      "runs": [
+        { "run": 1, "exitCode": 0, "passed": null, "failed": null, "skipped": null, "durationMs": 1057, "log": "test-results/jest-listtests-run-1.log" }
+      ],
+      "tests": []
+    },
+    {
+      "name": "typecheck",
+      "command": "run 1: npx tsc --noEmit -p playwright/tsconfig.json (plan form, exit 1, tsconfig missing, counted NOT_RUN) ; run 2: npx tsc --noEmit --module nodenext --moduleResolution nodenext --target es2022 --strict --skipLibCheck --types node playwright/playwright.config.ts playwright/tests/dummy.spec.ts (ad hoc, exit 0, empty output)",
+      "runs": [
+        { "run": 1, "exitCode": 1, "passed": null, "failed": null, "skipped": null, "durationMs": 1101, "log": "test-results/typecheck-plan-run-1.log" },
+        { "run": 2, "exitCode": 0, "passed": null, "failed": null, "skipped": null, "durationMs": 1167, "log": "test-results/typecheck-adhoc-run-1.log" }
+      ],
+      "tests": []
+    },
+    {
+      "name": "install",
+      "command": "not run (dependencies already installed); npm ls @playwright/test jest typescript @types/node --depth=0 used as a presence check",
+      "runs": [
+        { "run": 1, "exitCode": 0, "passed": null, "failed": null, "skipped": null, "durationMs": 984, "log": "test-results/npmls-run-1.log" }
+      ],
+      "tests": []
+    }
+  ],
+  "acCoverage": [
+    { "ac": "AC-1", "tests": [], "result": "GATED" },
+    { "ac": "AC-2", "tests": [], "result": "NOT COVERED" },
+    { "ac": "AC-3", "tests": [], "result": "NOT COVERED" },
+    { "ac": "AC-4", "tests": [], "result": "NOT COVERED" },
+    { "ac": "AC-5", "tests": [], "result": "NOT COVERED" },
+    { "ac": "AC-6", "tests": [], "result": "NOT COVERED" },
+    { "ac": "AC-7", "tests": [], "result": "NOT COVERED" },
+    { "ac": "AC-8", "tests": [], "result": "GATED" },
+    { "ac": "AC-9", "tests": [], "result": "NOT COVERED" },
+    { "ac": "AC-10", "tests": ["tests/unit/dummy.test.js (2 tests)", "playwright/tests/dummy.spec.ts (2 tests)"], "result": "PARTIAL" },
+    { "ac": "AC-11", "tests": [], "result": "NOT COVERED" }
+  ],
+  "findings": [
+    { "id": "V-1", "severity": "Medium", "summary": "playwright/tsconfig.json is missing (the plan T-36 type-check cannot run) and the Playwright config has no junit reporter", "owner": "implementation-agent (T-36)" },
+    { "id": "V-2", "severity": "Low", "summary": "Jest config is the jest key in package.json, not jest.config.js as the architecture and plan T-9 say", "owner": "implementation-agent (T-9), human decision" },
+    { "id": "V-3", "severity": "Low", "summary": "dummy.test.js uses injected Jest globals instead of imports from @jest/globals (PD-1)", "owner": "implementation-agent" },
+    { "id": "V-4", "severity": "Low", "summary": "Node 24.21.0 used instead of Node 22; npm warns EBADENGINE; Node 22 behaviour is not verified", "owner": "human (provide Node 22)" },
+    { "id": "V-5", "severity": "Medium", "summary": "npm audit reports 18 moderate vulnerabilities in the dev tree (minimatch via jest) and 0 in production dependencies; audit fix was NOT run", "owner": "human decision, implementation-agent to apply" },
+    { "id": "V-6", "severity": "Low", "summary": "Transitive deprecation warnings (glob) and an install script (@parcel/watcher) not covered by allowScripts; seen in the earlier install run, not re-run now", "owner": "implementation-agent" },
+    { "id": "V-7", "severity": "Low", "summary": "package-lock.json exists and is untracked; safe and wanted; committing it needs human approval", "owner": "human (commit approval)" },
+    { "id": "V-8", "severity": "Low", "summary": ".claude/ changes in the working tree (hooks renamed to .cjs, settings and agent files modified or new) are outside the code under test; settings.local.json is tracked and must be reviewed before any commit", "owner": "human" }
+  ],
+  "gated": [
+    { "item": "Jenkins Playwright stage and pipeline", "reason": "No Jenkinsfile yet; the stage needs separate explicit permission (the permission given covers only a local dummy run)" },
+    { "item": "Real-app Playwright tests (health, unknown route)", "reason": "No app exists yet (OQ-7c deferred); permission for a real-app run was not given" },
+    { "item": "Spring contract check (AC-8, AC-7 match)", "reason": "Spring samples are Not Found; the user must supply sanitized samples (T-35)" }
+  ],
+  "notRun": [
+    { "item": "Lint (npm run lint)", "reason": "No lint script, no ESLint installed, no src/ (plan T-9)" },
+    { "item": "Coverage", "reason": "No coverage script" },
+    { "item": "Unit and integration tests of src/", "reason": "src/ does not exist (waves 1 to 8 not started)" },
+    { "item": "Plan-form type-check tsc -p playwright/tsconfig.json", "reason": "playwright/tsconfig.json does not exist (V-1); the ad hoc flags form ran instead" },
+    { "item": "Anything on Node 22 or Linux", "reason": "Not available on this machine" },
+    { "item": "Document content check", "reason": "Not requested in this run (scope = code only)" },
+    { "item": "Structure checks that need src/ (console.* in src/, process.env location)", "reason": "src/ does not exist" }
+  ],
+  "limitations": [
+    "Node 24.21.0 and Windows only; Node 22 and Linux are not verified",
+    "Only 4 dummy tests exist (2 Jest, 2 Playwright); they prove the runners work, not any requirement",
+    "Playwright runs used --reporter=list,json on the command line (no config change) to get the native JSON in the same run; the list reporter output is also in the log",
+    "durationMs for jest is the runner-reported Time line, for playwright the JSON stats.duration rounded, for other commands the wall-clock time of the command",
+    "No npm install was run in this run (dependencies were already installed); the install-warning evidence for V-6 is from the previous run",
+    "Counting rule: npm audit on the full tree (exit 1, 18 moderate, report only) is counted as failed:1 for transparency; it is a dependency finding (V-5), not a test failure. If the human treats the audit as a gate, the overall result becomes NOT_VERIFIED",
+    "No earlier verification-summary.json existed (the previous run started before the result-file rule), so no .previous.json was created",
+    "Whether the renamed .cjs hooks run without error is only partly observable: no hook error text appeared on the PreToolUse (Bash) calls of this run, but one compound read-only Bash call (stat on the summary file plus date plus grep) was denied with the message 'Permission for this tool use was denied' and the cause (permission rule or hook) is not visible; the PostToolUse and Stop hooks are checked in the report only as far as they were seen",
+    "generatedAt is the time of the last edit of this file (minute precision, taken from date -u after the edit window); the content was first written a few minutes earlier",
+    "Playwright clears its own project-root test-results/ output folder at the start of a run, so these result files were copied in after all runs had finished; the empty typecheck-adhoc log is genuine (tsc printed nothing)"
+  ],
+  "reportFile": "docs/EPMCDMETST-75773/verification-agent-output.text"
+}
